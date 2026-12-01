@@ -35,10 +35,17 @@ export async function POST(request: NextRequest) {
 
   const agency = client.agency as unknown as { timezone: string; owner_id: string | null };
   const month = `${new Intl.DateTimeFormat("en-CA", { timeZone: agency.timezone }).format(paidAt).slice(0, 7)}-01`;
+  const paid = Number.isFinite(amount) && amount > 0 ? amount : null;
+  // A second payment in the same month (say, a one-off on top of the retainer) adds to the first instead of
+  // replacing it. The same payment sent again (Zapier retries) has the same time, so it isn't counted twice.
+  const { data: before } = await admin.from("client_invoices").select("status, amount, paid_at, source").eq("client_id", client.id).eq("month", month).maybeSingle();
+  const another = before?.status === "paid" && before.source === "dubsado" && before.amount !== null && paid !== null
+    && before.paid_at && Date.parse(before.paid_at) !== paidAt.getTime();
   await admin.from("client_invoices").upsert(
     {
-      agency_id: client.agency_id, client_id: client.id, month, status: "paid", paid_at: paidAt.toISOString(),
-      amount: Number.isFinite(amount) && amount > 0 ? amount : null, source: "dubsado",
+      agency_id: client.agency_id, client_id: client.id, month, status: "paid",
+      paid_at: another ? before!.paid_at : paidAt.toISOString(),
+      amount: another ? Math.round((Number(before!.amount) + paid!) * 100) / 100 : paid, source: "dubsado",
       note: body.invoice?.slice(0, 200) ?? null, updated_at: new Date().toISOString(),
     },
     { onConflict: "client_id,month" },
