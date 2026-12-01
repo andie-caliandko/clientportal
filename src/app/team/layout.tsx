@@ -31,7 +31,6 @@ export default async function TeamLayout({ children, modal }: { children: React.
       <main className="main">
         {/* Today's date, and you in the top right, on every page whatever its length. */}
         <div className="me-top">
-          {isOwner(agency, member.user_id) && <ViewToggle />}
           <p className="me-top-date">
             {new Date().toLocaleDateString("en-US", { timeZone: agency.timezone, weekday: "long", month: "long", day: "numeric", year: "numeric" })}
           </p>
@@ -39,6 +38,8 @@ export default async function TeamLayout({ children, modal }: { children: React.
             <RunningPill startedAt={running.started_at}
               label={running.description || (running.clients as unknown as { name: string } | null)?.name || `${agency.brand.shortName ?? agency.name} (internal)`} />
           )}
+          {/* The owner's CEO view / Team view switch, right beside their name. */}
+          {isOwner(agency, member.user_id) && <ViewToggle />}
           <div className="me-top-text">
             <b>{member.display_name}</b>
             {/* Admins see their access; everyone else sees their job title (set on the Team page). */}
