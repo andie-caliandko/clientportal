@@ -1471,3 +1471,48 @@ a.shoot-ev { display: block; }
   html.printing-ceo th, html.printing-ceo td { padding: 4px 6px; }
 }
 .ceo-rest { display: grid; gap: 18px; }
+
+/* ---- Facelift: lighter type, calmer buttons, tiles and tabs, across the portal ---- */
+/* One sans for everything that isn't a heading or a big number (it used to be a separate label font). */
+:root { --label: var(--font-body), "Helvetica Neue", Arial, sans-serif; }
+
+.btn { font-weight: 500; letter-spacing: 0; transition: background .15s, box-shadow .15s, filter .15s; }
+.btn:focus-visible { outline: 2px solid var(--head); outline-offset: 2px; }
+.btn.line { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--head) 30%, var(--line)); background: var(--surface); color: var(--head); }
+.btn.line:hover { filter: none; background: var(--surface-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--head) 45%, var(--line)); }
+
+/* The menu: regular weight, the current page a touch bolder on a soft highlight. */
+.nav a { font-weight: 400; padding: .55em .85em; border-radius: 10px; font-size: .98rem; transition: background .15s, color .15s; }
+.nav a[aria-current="page"] { font-weight: 500; color: var(--head); background: color-mix(in srgb, var(--soft) 70%, transparent); }
+.nav a:hover { background: var(--surface-2); color: var(--ink); }
+.view-toggle a { font-weight: 500; }
+
+/* Month switcher: ‹ November 2026 › and This month, in one control. */
+.month-switch { display: inline-flex; align-items: center; border: 1px solid color-mix(in srgb, var(--head) 30%, var(--line)); border-radius: 999px; background: var(--surface); padding: 3px; }
+.month-switch a, .month-switch span { display: inline-grid; place-items: center; height: 32px; text-decoration: none; color: var(--head); }
+.month-switch a { width: 32px; border-radius: 50%; font-size: 1rem; transition: background .15s; }
+.month-switch a:hover { background: var(--surface-2); }
+.month-switch a:focus-visible { outline: 2px solid var(--head); outline-offset: 1px; }
+.month-switch span { padding: 0 10px; font-family: var(--label); font-weight: 500; font-size: .85rem; min-width: 9.5em; }
+.month-switch a.today { width: auto; padding: 0 12px; font-family: var(--label); font-size: .74rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); border-left: 1px solid var(--line); border-radius: 0 999px 999px 0; }
+
+/* Number tiles: the label on top in small caps, the number under it, a thin top line that turns amber or red. */
+.stats > .stat:has(> b:first-child) { padding: 16px 18px 18px; display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 10px; position: relative; overflow: hidden; text-align: left; }
+.stats > .stat:has(> b:first-child)::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--soft); }
+.stats > .stat.warn::before { background: color-mix(in srgb, var(--warn) 55%, transparent); }
+.stats > .stat.crit::before { background: color-mix(in srgb, var(--crit) 55%, transparent); }
+.stats > .stat:has(> b:first-child) > span { font-family: var(--label); font-weight: 500; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); line-height: 1.4; min-height: 2.8em; }
+.stats > .stat:has(> b:first-child) > b { font-size: 2.3rem; }
+
+/* Tabs: one segmented control, the chosen tab a raised chip. */
+.tabs { display: inline-flex; justify-self: start; align-self: start; width: max-content; max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); flex-wrap: wrap; }
+.tabs a, .tabs button { border: 0; padding: .5em 1.1em; font-size: .85rem; font-weight: 500; color: var(--ink-2); background: transparent; transition: background .15s, color .15s; cursor: pointer; }
+.tabs a:hover, .tabs button:hover { color: var(--head); }
+.tabs [aria-selected="true"] { background: var(--surface); color: var(--head); box-shadow: 0 1px 2px color-mix(in srgb, var(--primary) 18%, transparent); }
+.tabs [aria-selected="true"] .tab-count { opacity: .8; }
+
+.panel { border-color: color-mix(in srgb, var(--line) 70%, transparent); padding: 22px 24px; }
+.panel h2 { font-size: 1.5rem; }
+.top h1 { font-size: 2.7rem; letter-spacing: -.01em; }
+@media (max-width: 640px) { .panel { padding: 18px; } .top h1 { font-size: 2.2rem; } }
+@media (prefers-reduced-motion: reduce) { .btn, .nav a, .tabs a, .tabs button, .month-switch a { transition: none; } }

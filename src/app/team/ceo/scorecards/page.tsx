@@ -6,16 +6,13 @@ import { requireTeam } from "@/lib/session";
 import { overallScore, quarterLabel, quarterMonths, resolveCard } from "@/lib/teamScorecard";
 import { loadScorecards, scoresFor } from "@/lib/teamScorecard.server";
 import { EditCard, ScorecardView, ShareScorecards } from "./ScorecardView";
+import { MonthSwitch } from "@/app/MonthSwitch";
 
 export const dynamic = "force-dynamic";
 
 const ROLE: Record<string, string> = { admin: "Admin", account_manager: "Account manager", creator: "Creator" };
 const pctText = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
 const pick = (x: { scorecard: number | null; accountsHealth: number | null; overall: number | null }) => ({ scorecard: x.scorecard, accountsHealth: x.accountsHealth, overall: x.overall });
-const shift = (month: string, by: number) => {
-  const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
-};
 
 /** Each teammate's scorecard: KPIs by role, tied to the accounts they manage. The owner's, shared with chosen admins. */
 export default async function TeamScorecards({ searchParams }: { searchParams: Promise<{ person?: string; month?: string; position?: string }> }) {
@@ -42,11 +39,7 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
   const person = sp.person ? team.find((m) => m.user_id === sp.person) : undefined;
 
   const monthNav = (base: string) => (
-    <div className="row" style={{ alignItems: "center" }}>
-      <Link className="btn sm line" href={here(`${base}month=${shift(month, -1)}`)} aria-label="Previous month" scroll={false}>←</Link>
-      {month !== today.slice(0, 7) && <Link className="btn sm line" href={here(base.replace(/&$/, ""))} scroll={false}>This month</Link>}
-      <Link className="btn sm line" href={here(`${base}month=${shift(month, 1)}`)} aria-label="Next month" scroll={false}>→</Link>
-    </div>
+    <MonthSwitch month={month} current={today.slice(0, 7)} href={(m) => (m ? here(`${base}month=${m}`) : here(base.replace(/&$/, "")))} />
   );
 
   // A position's scorecard: the same for everyone in it.

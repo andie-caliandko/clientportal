@@ -37,12 +37,14 @@ export function BrandStyle({ brand }: { brand: Brand }) {
   ) as typeof FALLBACK;
   const f = {
     heading: font(brand.fonts?.heading, "Instrument Serif"),
-    label: font(brand.fonts?.label, "Poppins"),
+    // Labels and buttons use the body font now; a label font is only loaded if an agency picked one.
+    label: font(brand.fonts?.label, font(brand.fonts?.body, "Instrument Sans")),
     body: font(brand.fonts?.body, "Instrument Sans"),
   };
   // html:root outranks the defaults in globals.css regardless of stylesheet order.
   const css = `html:root{--cream:${c.cream};--sage:${c.sage};--stone:${c.stone};--khaki:${c.khaki};--primary:${c.primary};--accent-brand:${c.accent};--font-heading:"${f.heading}";--font-label:"${f.label}";--font-body:"${f.body}";}`;
-  const families = [...new Set([f.heading, f.label, f.body])]
+  // Only the heading and body fonts are used on the page (labels and buttons use the body font).
+  const families = [...new Set([f.heading, f.body])]
     .map((name) => `family=${name.replace(/ /g, "+")}${FONT_AXES[name] ?? ""}`)
     .join("&");
   return (

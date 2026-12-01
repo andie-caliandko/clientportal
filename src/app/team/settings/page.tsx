@@ -101,8 +101,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
           <dl className="kv">
             <dt>Headings</dt><dd>{agency.brand.fonts?.heading}</dd>
-            <dt>Labels</dt><dd>{agency.brand.fonts?.label}</dd>
-            <dt>Body</dt><dd>{agency.brand.fonts?.body}</dd>
+            <dt>Body, labels and buttons</dt><dd>{agency.brand.fonts?.body}</dd>
             <dt>Portal address</dt><dd>{agency.portal_domain ?? "Not set"}</dd>
             <dt>Time zone</dt><dd>{agency.timezone}</dd>
           </dl>

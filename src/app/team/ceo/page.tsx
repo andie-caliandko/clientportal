@@ -9,6 +9,7 @@ import { loadMonths } from "@/lib/ceoTracker.server";
 import { loadMoney, money, shiftMonth } from "./money.server";
 import { YearView } from "./tracker/YearView";
 import { ExportDashboard } from "./ExportDashboard";
+import { MonthSwitch } from "@/app/MonthSwitch";
 
 /** The owner's numbers at a glance: money, the year so far, contracts and collections. Editing happens in the monthly close-out. */
 export default async function CeoDashboard({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
@@ -39,16 +40,14 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
         </div>
         <div className="row no-print" style={{ alignItems: "center" }}>
           {owner && <ExportDashboard />}
-          <Link className="btn sm line" href={`/team/ceo?month=${shiftMonth(month, -1)}`} aria-label="Previous month" scroll={false}>←</Link>
-          {month !== today.slice(0, 7) && <Link className="btn sm line" href="/team/ceo" scroll={false}>This month</Link>}
-          <Link className="btn sm line" href={`/team/ceo?month=${shiftMonth(month, 1)}`} aria-label="Next month" scroll={false}>→</Link>
+          <MonthSwitch month={month} current={today.slice(0, 7)} href={(m) => (m ? `/team/ceo?month=${m}` : "/team/ceo")} />
         </div>
       </div>
 
       <div className="stats ceo-stats">
-        <div className="stat"><b>{money(yearTotal)}</b><span>Brought in, {year} so far{(imported ?? []).some((r) => r.paid_on.startsWith(year)) ? " · includes imported" : ""}</span></div>
-        <div className="stat"><b>{money(mrr)}</b><span>Monthly recurring revenue · {rows.filter((r) => r.fee > 0).length} paying clients</span></div>
-        <div className="stat"><b>{money(collected)}</b><span>Collected for {monthLabel(month).split(" ")[0]}</span></div>
+        <div className="stat"><b>{money(yearTotal)}</b><span title={(imported ?? []).some((r) => r.paid_on.startsWith(year)) ? "Includes revenue imported from your spreadsheet" : undefined}>Brought in, {year}</span></div>
+        <div className="stat"><b>{money(mrr)}</b><span>Recurring · {rows.filter((r) => r.fee > 0).length} clients</span></div>
+        <div className="stat"><b>{money(collected)}</b><span>Collected in {monthLabel(month).split(" ")[0]}</span></div>
         <div className={`stat ${owed ? "warn" : ""}`}><b>{money(owed)}</b><span>Still outstanding</span></div>
         <div className={`stat ${late.length ? "crit" : ""}`}><b>{paidCount} of {rows.length}</b><span>Paid this month{late.length ? ` · ${late.length} late` : ""}</span></div>
       </div>

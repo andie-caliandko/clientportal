@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isOwner } from "@/lib/ceo";
 import { monthName } from "@/lib/ceoTracker";
@@ -7,7 +6,8 @@ import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { ExportPdf } from "./ExportPdf";
 import { MonthView } from "./MonthView";
-import { loadMoney, shiftMonth } from "../money.server";
+import { loadMoney } from "../money.server";
+import { MonthSwitch } from "@/app/MonthSwitch";
 import { MoneyIn } from "../MoneyIn";
 
 export const dynamic = "force-dynamic";
@@ -43,9 +43,7 @@ export default async function MonthlyCloseOut({ searchParams }: { searchParams: 
           <h1 style={{ marginTop: 6 }}>Monthly close-out</h1>
         </div>
         <div className="row" style={{ alignItems: "center" }}>
-          <Link className="btn sm line" href={`/team/ceo/tracker?month=${shiftMonth(month, -1)}`} aria-label="Previous month" scroll={false}>←</Link>
-          {month !== today.slice(0, 7) && <Link className="btn sm line" href="/team/ceo/tracker" scroll={false}>This month</Link>}
-          <Link className="btn sm line" href={`/team/ceo/tracker?month=${shiftMonth(month, 1)}`} aria-label="Next month" scroll={false}>→</Link>
+          <MonthSwitch month={month} current={today.slice(0, 7)} href={(m) => (m ? `/team/ceo/tracker?month=${m}` : "/team/ceo/tracker")} />
           <ExportPdf current={month} years={years} />
         </div>
       </div>
