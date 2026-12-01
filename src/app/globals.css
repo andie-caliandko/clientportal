@@ -1406,8 +1406,6 @@ a.shoot-ev { display: block; }
 @media (max-width: 640px) { .ceo-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Today's touch points: tap counters. */
-.tp-total { font-size: .95rem; color: var(--ink-2); }
-.tp-total b { font-family: var(--serif); font-weight: 400; font-size: 1.9rem; color: var(--head); font-variant-numeric: tabular-nums; }
 .tp-group { font-family: var(--label); font-weight: 500; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); margin: 4px 0 8px; }
 .tp-counters { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .tp-counter { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); font-weight: 600; font-size: .92rem; }

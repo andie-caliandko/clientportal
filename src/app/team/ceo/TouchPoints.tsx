@@ -7,14 +7,13 @@ import { SaveNote, type SaveState } from "./tracker/TrackerBits";
 type Row = { key: string; label: string };
 
 /** Today's lead generation, one tap at a time. Same numbers as the daily grid in the CEO tracker. */
-export function TouchPoints({ day, outreach, funnel, initial, goal = 15, onChange }: {
+export function TouchPoints({ day, outreach, funnel, initial, onChange }: {
   day: string;
   /** Tells the page a count changed, so the daily grid below shows it too. */
   onChange?: (key: string, value: number) => void;
   outreach: Row[];
   funnel: Row[];
   initial: Record<string, number>;
-  goal?: number;
 }) {
   const [values, setValues] = useState(initial);
   const [state, setState] = useState<SaveState>("idle");
@@ -31,7 +30,6 @@ export function TouchPoints({ day, outreach, funnel, initial, goal = 15, onChang
     }
     setState(r.error ? "error" : "saved");
   };
-  const touches = outreach.reduce((n, r) => n + (values[r.key] ?? 0), 0);
   const dayLabel = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" });
 
   const counters = (rows: Row[]) => (
@@ -53,9 +51,8 @@ export function TouchPoints({ day, outreach, funnel, initial, goal = 15, onChang
     <section className="panel" aria-labelledby="h-touch">
       <div className="sec-head">
         <h2 id="h-touch">Today&apos;s touch points</h2>
-        <span className="row" style={{ alignItems: "center" }}><SaveNote state={state} /><span className="tp-total"><b>{touches}</b> of {goal}</span></span>
+        <SaveNote state={state} />
       </div>
-      <div className="progress" aria-hidden="true"><i style={{ width: `${Math.min(100, (touches / goal) * 100)}%` }} /></div>
       <p className="note" style={{ margin: "8px 0 14px" }}>{dayLabel}. Tap + as you reach out. It adds to today in the daily grid below.</p>
       <h3 className="tp-group">Outreach</h3>
       {counters(outreach)}
