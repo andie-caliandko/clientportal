@@ -8,6 +8,7 @@ import { fmtMoney, fmtNum, fmtPct, yearSummary } from "@/lib/ceoTracker";
 import { loadMonths } from "@/lib/ceoTracker.server";
 import { loadMoney, money, shiftMonth } from "./money.server";
 import { YearView } from "./tracker/YearView";
+import { ExportDashboard } from "./ExportDashboard";
 
 /** The owner's numbers at a glance: money, the year so far, contracts and collections. Editing happens in the monthly close-out. */
 export default async function CeoDashboard({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
@@ -36,7 +37,8 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
           <h1 style={{ marginTop: 6 }}>CEO dashboard</h1>
           {owner && <p className="note" style={{ marginTop: 6 }}>Numbers only. Change fees, payments and team pay in your <Link href={`/team/ceo/tracker?month=${month}`}>monthly close-out</Link>.</p>}
         </div>
-        <div className="row" style={{ alignItems: "center" }}>
+        <div className="row no-print" style={{ alignItems: "center" }}>
+          {owner && <ExportDashboard />}
           <Link className="btn sm line" href={`/team/ceo?month=${shiftMonth(month, -1)}`} aria-label="Previous month" scroll={false}>←</Link>
           {month !== today.slice(0, 7) && <Link className="btn sm line" href="/team/ceo" scroll={false}>This month</Link>}
           <Link className="btn sm line" href={`/team/ceo?month=${shiftMonth(month, 1)}`} aria-label="Next month" scroll={false}>→</Link>
@@ -105,6 +107,8 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
         ]} />
       )}
 
+      {/* Not part of the PDF export: contracts, collections and sharing. */}
+      <div className="no-print ceo-rest">
       {(contractRows ?? []).length > 0 && (() => {
         // A window from 3 months back to 12 months ahead, one column per month.
         const first = shiftMonth(today.slice(0, 7), -3);
@@ -166,6 +170,7 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
             <ShareCeo admins={(members ?? []).filter((x) => x.role === "admin" && x.user_id !== userId)} shared={agency.ceo_shared_with ?? []} />
           </div>
         )}
+      </div>
       </div>
     </section>
   );

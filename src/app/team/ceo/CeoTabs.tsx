@@ -17,7 +17,9 @@ export function CeoTabs({ tabs, label = "Clients", title }: { tabs: { id: string
         ))}
       </div>
       {tabs.map((t) => (
-        <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={t.id !== current.id} style={{ display: t.id === current.id ? "grid" : "none", gap: 14 }}>
+        <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={t.id !== current.id} className="tab-panel" style={{ display: t.id === current.id ? "grid" : "none", gap: 14 }}>
+          {/* When printed, every tab shows, each under its own heading. */}
+          <h2 className="print-only">{t.label}</h2>
           {t.content}
         </div>
       ))}

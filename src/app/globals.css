@@ -1452,3 +1452,22 @@ a.shoot-ev { display: block; }
 .tp-day { margin: -8px 0 14px; font-weight: 600; color: var(--head); }
 .tp-add { gap: 8px; }
 .tp-add .input { flex: 1; min-width: 0; padding: 6px 10px; }
+
+/* Printing: headings that only appear on paper, and the CEO dashboard export (numbers and both year tabs, landscape). */
+.print-only { display: none; }
+@page ceo-wide { size: landscape; margin: 12mm; }
+@media print {
+  .me-top { display: none !important; }
+  html.printing-ceo .main { page: ceo-wide; }
+  html.printing-ceo .print-only { display: block; margin: 8px 0 4px; }
+  html.printing-ceo .tab-panel { display: block !important; break-before: auto; }
+  html.printing-ceo .tab-panel + .tab-panel { break-before: page; }
+  html.printing-ceo .tab-panel[hidden] { display: block !important; }
+  html.printing-ceo .ceo-tabs { display: none; }
+  html.printing-ceo .panel, html.printing-ceo .stat { break-inside: avoid; box-shadow: none; }
+  html.printing-ceo .ceo-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  html.printing-ceo .tablewrap { overflow: visible; }
+  html.printing-ceo table { font-size: 9pt; }
+  html.printing-ceo th, html.printing-ceo td { padding: 4px 6px; }
+}
+.ceo-rest { display: grid; gap: 18px; }
