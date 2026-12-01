@@ -22,8 +22,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const { agency, userId, member } = await requireTeam();
   const canEdit = member.role !== "creator";
   const { who: whoParam, due: dueFilter = "all" } = await searchParams;
-  // Everyone starts on their own tasks; only admins can look at someone else's or everyone's.
-  const who = member.role === "admin" && whoParam ? whoParam : "me";
+  // Admins start on everyone's tasks and can narrow to one person (or their own); everyone else sees their own.
+  const who = member.role === "admin" ? whoParam || "all" : "me";
   const supabase = await createClient();
   const monthStart = new Date(`${monthKey(agency.timezone)}T00:00:00Z`);
   const horizon = new Date(monthStart.getTime() + 75 * 86_400_000);
@@ -118,7 +118,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           {canEdit && <NewTask clients={clients ?? []} people={people} />}
         </div>
         {member.role === "admin" && (
-          <WhoSelect value={who} options={[{ value: "me", label: "Me" }, ...(members ?? []).filter((m) => m.user_id !== userId).map((m) => ({ value: m.user_id, label: m.display_name })), { value: "all", label: "Everyone" }]} />
+          <WhoSelect value={who} options={[{ value: "all", label: "Everyone" }, { value: "me", label: "Me" }, ...(members ?? []).filter((m) => m.user_id !== userId).map((m) => ({ value: m.user_id, label: m.display_name }))]} />
         )}
       </div>
 

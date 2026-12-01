@@ -23,7 +23,8 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
   const anchor = sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? sp.week : today;
   const monday = addDays(anchor, -((new Date(`${anchor}T00:00:00Z`).getUTCDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const who = isAdmin ? sp.who ?? userId : userId;
+  // Admins start on everyone's time.
+  const who = isAdmin ? sp.who || "all" : userId;
 
   const supabase = await createClient();
   let q = supabase.from("time_entries").select("id, user_id, client_id, description, started_at, ended_at")
@@ -54,7 +55,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
     list.forEach((e) => m.set(e.client_id ?? "internal", (m.get(e.client_id ?? "internal") ?? 0) + mins(e)));
     return [...m].map(([id, minutes]) => ({ id, name: clientName(id === "internal" ? null : id), minutes }));
   };
-  const q2 = (over: Record<string, string>) => `/team/time?${new URLSearchParams({ week: monday, ...(isAdmin && who !== userId ? { who } : {}), ...over })}`;
+  const q2 = (over: Record<string, string>) => `/team/time?${new URLSearchParams({ week: monday, ...(isAdmin && who !== "all" ? { who } : {}), ...over })}`;
   const canEdit = (e: Entry) => e.user_id === userId && who === userId;
   const formFields = (e: Entry) => ({
     id: e.id, client_id: e.client_id, description: e.description, date: dayOf(e.started_at),
@@ -70,7 +71,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
           <h1 style={{ marginTop: 6 }}>Time tracker</h1>
         </div>
         <div className="row" style={{ alignItems: "center" }}>
-          {isAdmin && <PersonSelect param="who" label="Show" value={who} options={[{ value: userId, label: "Me" }, ...(members ?? []).filter((m) => m.user_id !== userId).map((m) => ({ value: m.user_id, label: m.display_name })), { value: "all", label: "Everyone" }]} />}
+          {isAdmin && <PersonSelect param="who" label="Show" value={who} options={[{ value: "all", label: "Everyone" }, { value: userId, label: "Me" }, ...(members ?? []).filter((m) => m.user_id !== userId).map((m) => ({ value: m.user_id, label: m.display_name }))]} />}
           <Link className="btn sm line" href={q2({ week: addDays(monday, -7) })} aria-label="Previous week" scroll={false}>←</Link>
           <Link className="btn sm line" href={q2({ week: today })} scroll={false}>This week</Link>
           <Link className="btn sm line" href={q2({ week: addDays(monday, 7) })} aria-label="Next week" scroll={false}>→</Link>

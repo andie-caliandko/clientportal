@@ -36,7 +36,7 @@ export default async function EngagementPage({ searchParams }: { searchParams: P
   const clients = (allClients ?? []).filter((c) => isSocial(c.services));
   // People who manage at least one account, for the admin's picker.
   const managers = (members ?? []).filter((m) => clients.some((c) => c.account_manager_id === m.user_id));
-  const who = isAdmin ? (sp.am && (sp.am === "all" || managers.some((m) => m.user_id === sp.am)) ? sp.am : managers[0]?.user_id ?? "all") : userId;
+  const who = isAdmin ? (sp.am && (sp.am === "all" || managers.some((m) => m.user_id === sp.am)) ? sp.am : "all") : userId;
   const accounts = clients.filter((c) => who === "all" || c.account_manager_id === who);
 
   const ids = accounts.map((c) => c.id);
@@ -68,7 +68,7 @@ export default async function EngagementPage({ searchParams }: { searchParams: P
         </div>
         <div className="row" style={{ alignItems: "center" }}>
           {isAdmin && managers.length > 0 && (
-            <PersonSelect value={who} options={[...managers.map((m) => ({ value: m.user_id, label: m.display_name })), { value: "all", label: "Every account" }]} />
+            <PersonSelect value={who} options={[{ value: "all", label: "Every account" }, ...managers.map((m) => ({ value: m.user_id, label: m.display_name }))]} />
           )}
           <Link className="btn sm line" href={q({ month: shiftMonth(month, -1) })} aria-label="Previous month" scroll={false}>←</Link>
           <span className="eg-month">{label(`${month}-01`, { month: "long", year: "numeric" })}</span>

@@ -14,7 +14,8 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
   const period: Period = sp.period === "quarter" ? "quarter" : "month";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: agency.timezone }).format(new Date());
   const start = periodStart(sp.start && /^\d{4}-\d{2}-\d{2}$/.test(sp.start) ? sp.start : today, period);
-  const who = isAdmin && sp.who ? sp.who : userId;
+  // Admins start on everyone's goals.
+  const who = isAdmin ? sp.who || "all" : userId;
   const mine = who === userId;
 
   const supabase = await createClient();
@@ -26,7 +27,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
   ]);
   const goals = (rows ?? []) as (Goal & { user_id: string })[];
   const label = periodLabel(start, period);
-  const href = (over: Record<string, string>) => `/team/goals?${new URLSearchParams({ period, start, ...(isAdmin && !mine ? { who } : {}), ...over })}`;
+  const href = (over: Record<string, string>) => `/team/goals?${new URLSearchParams({ period, start, ...(isAdmin && who !== "all" ? { who } : {}), ...over })}`;
   const people = who === "all" ? (members ?? []).filter((m) => goals.some((g) => g.user_id === m.user_id)) : (members ?? []).filter((m) => m.user_id === who);
   const doneCount = goals.filter((g) => g.done).length;
 
@@ -62,7 +63,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
           <h1 style={{ marginTop: 6 }}>Goals</h1>
         </div>
         <div className="row" style={{ alignItems: "center" }}>
-          {isAdmin && <PersonSelect param="who" label="Show" value={who} options={[{ value: userId, label: "Me" }, ...(members ?? []).filter((m) => m.user_id !== userId).map((m) => ({ value: m.user_id, label: m.display_name })), { value: "all", label: "Everyone" }]} />}
+          {isAdmin && <PersonSelect param="who" label="Show" value={who} options={[{ value: "all", label: "Everyone" }, { value: userId, label: "Me" }, ...(members ?? []).filter((m) => m.user_id !== userId).map((m) => ({ value: m.user_id, label: m.display_name }))]} />}
           <nav className="view-switch" aria-label="Goal period">
             <Link href={href({ period: "month", start: periodStart(start, "month") })} aria-current={period === "month" ? "page" : undefined} scroll={false}>Monthly</Link>
             <Link href={href({ period: "quarter", start: periodStart(start, "quarter") })} aria-current={period === "quarter" ? "page" : undefined} scroll={false}>Quarterly</Link>
