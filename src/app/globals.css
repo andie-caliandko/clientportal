@@ -1392,3 +1392,62 @@ a.shoot-ev { display: block; }
 .tsc-scorepanel { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px 24px; align-items: center; }
 .tsc-scorepanel .tsc-scorenote { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 700px) { .tsc-scorepanel { grid-template-columns: 1fr; } }
+
+/* Owner's CEO view / Team view toggle, in the top bar. */
+.view-toggle { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.view-toggle a { padding: 6px 14px; border-radius: 999px; font-size: .85rem; font-weight: 600; text-decoration: none; color: var(--ink-2); white-space: nowrap; }
+.view-toggle a[aria-current="page"] { background: var(--head); color: var(--surface); }
+.view-toggle a:not([aria-current="page"]):hover { color: var(--head); background: var(--surface-2); }
+.view-toggle a:focus-visible { outline: 2px solid var(--head); outline-offset: 2px; }
+
+/* CEO dashboard: one row of headline numbers. */
+.ceo-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .ceo-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .ceo-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Today's touch points: tap counters. */
+.tp-total { font-size: .95rem; color: var(--ink-2); }
+.tp-total b { font-family: var(--serif); font-weight: 400; font-size: 1.9rem; color: var(--head); font-variant-numeric: tabular-nums; }
+.tp-group { font-family: var(--label); font-weight: 500; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); margin: 4px 0 8px; }
+.tp-counters { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tp-counter { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); font-weight: 600; font-size: .92rem; }
+.tp-step { display: inline-flex; align-items: center; gap: 8px; }
+.tp-step b { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; font-size: 1.05rem; color: var(--head); }
+.tp-step button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--head); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.tp-step button:hover:not(:disabled) { background: var(--soft); }
+.tp-step button:disabled { opacity: .35; cursor: default; }
+.tp-step button:focus-visible { outline: 2px solid var(--head); outline-offset: 2px; }
+
+/* Money out · your team. */
+.tp-table td { vertical-align: top; }
+.tp-table .input, .tp-table .sel { width: 100%; min-width: 0; }
+.tp-name { display: grid; gap: 6px; min-width: 140px; }
+.tp-table td:nth-child(2) { min-width: 120px; }
+.tp-table td:nth-child(3) { min-width: 130px; }
+.tp-link { font-size: .78rem; padding: 4px 8px; }
+.tp-table .trk-num { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; }
+.tp-table .trk-num .input { width: 88px; text-align: right; }
+.tp-table th, .tp-table td { padding-left: 8px; padding-right: 8px; }
+.tp-table .linkbtn { display: block; margin-top: 4px; text-align: right; white-space: normal; }
+.tp-notes-row td { background: var(--surface-2); }
+.tp-add-note { flex-wrap: nowrap; align-items: center; margin-bottom: 10px; }
+.tp-add-note .input { flex: 1; }
+.tp-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: .9rem; white-space: normal; }
+.tp-log li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+.tp-log time { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* Your year so far. */
+.ytd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; }
+.ytd-grid h3 { font-family: var(--label); font-weight: 500; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.ytd { margin: 0; display: grid; }
+.ytd div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ytd dt { font-size: .92rem; }
+.ytd dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--head); white-space: nowrap; }
+
+/* The fee pop-up. */
+.fee-form { display: grid; gap: 16px; }
+.fee-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.fee-input { display: flex; align-items: center; gap: 6px; }
+.fee-input i { font-style: normal; color: var(--ink-2); font-weight: 600; }
+.fee-input .input { flex: 1; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.fee-summary { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }

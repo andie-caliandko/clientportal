@@ -16,9 +16,28 @@ const LINKS = [
   { href: "/team/settings", label: "Settings", adminOnly: true },
 ];
 
-export function TeamNav({ isAdmin, isCreator = false, showCeo = false, showTracker = false, showScorecards = false }: { isAdmin: boolean; isCreator?: boolean; showCeo?: boolean; showTracker?: boolean; showScorecards?: boolean }) {
+/** The owner's two views: the CEO side (their numbers) and the team side (the day-to-day work). */
+const ceoView = (path: string) => path === "/team/ceo" || path.startsWith("/team/ceo/");
+
+/** CEO view / Team view, for the owner only. Everyone else keeps one menu. */
+export function ViewToggle() {
+  const ceo = ceoView(usePathname());
+  return (
+    <nav className="view-toggle" aria-label="Switch view">
+      <Link href="/team/ceo" aria-current={ceo ? "page" : undefined}>CEO view</Link>
+      <Link href="/team" aria-current={!ceo ? "page" : undefined}>Team view</Link>
+    </nav>
+  );
+}
+
+export function TeamNav({ isAdmin, isCreator = false, showCeo = false, showTracker = false, showScorecards = false, ownerViews = false }: {
+  isAdmin: boolean; isCreator?: boolean; showCeo?: boolean; showTracker?: boolean; showScorecards?: boolean;
+  /** The owner: the menu follows the CEO view / Team view toggle. */
+  ownerViews?: boolean;
+}) {
   const path = usePathname();
-  const links = [...(showCeo ? [{ href: "/team/ceo", label: "CEO dashboard" }] : []), ...(showTracker ? [{ href: "/team/ceo/tracker", label: "CEO tracker" }, { href: "/team/ceo/pricing", label: "Pricing" }] : []), ...(showScorecards ? [{ href: "/team/ceo/scorecards", label: "Team scorecards" }] : []), ...LINKS]
+  const ceoLinks = [...(showCeo ? [{ href: "/team/ceo", label: "CEO dashboard" }] : []), ...(showTracker ? [{ href: "/team/ceo/tracker", label: "CEO tracker" }, { href: "/team/ceo/pricing", label: "Pricing" }] : []), ...(showScorecards ? [{ href: "/team/ceo/scorecards", label: "Team scorecards" }] : [])];
+  const links = (ownerViews ? (ceoView(path) ? ceoLinks : LINKS) : [...ceoLinks, ...LINKS])
     .filter((l) => (isAdmin || !("adminOnly" in l && l.adminOnly)) && !(isCreator && "hideForCreators" in l && l.hideForCreators));
   // The most specific link that matches is the current page (so the tracker doesn't also light up the dashboard).
   const current = links.map((l) => l.href).filter((h) => (h === "/team" ? path === "/team" : path === h || path.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];

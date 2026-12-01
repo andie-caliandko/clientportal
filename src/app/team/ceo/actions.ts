@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { canSeeCeo, isOwner, monthKeyDate } from "@/lib/ceo";
 import { requireTeam } from "@/lib/session";
+import { cleanTeam } from "@/lib/teamPay";
 import { createClient } from "@/lib/supabase/server";
 
 type Result = { error?: string; ok?: string };
@@ -243,4 +244,15 @@ export async function removeRevenueBatch(batchId: string): Promise<Result> {
   await (await createClient()).from("revenue_entries").delete().eq("batch_id", batchId);
   revalidatePath("/team/ceo");
   return { ok: "Import removed." };
+}
+
+/** The owner's team pay for a month (the CEO tracker's team lines), with how each person is paid and the change log. */
+export async function saveTeamPay(month: string, team: unknown): Promise<{ error?: string; ok?: boolean }> {
+  const v = await requireTeam();
+  if (!isOwner(v.agency, v.userId)) return { error: "Only the owner can do that." };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { error: "That couldn't be saved." };
+  const clean = cleanTeam(team);
+  if (!clean) return { error: "That couldn't be saved." };
+  const { error } = await (await createClient()).rpc("ceo_sheet_patch", { a: v.agency.id, k: month, patch: { team: clean } });
+  return error ? { error: "That couldn't be saved. Try again." } : { ok: true };
 }

@@ -9,6 +9,11 @@ import { AddClientButton } from "../TeamForms";
 import { RenewContract, SetContract } from "./ContractForms";
 import { contractStatus } from "@/lib/contracts";
 import { ImportRevenue, RemoveBatch } from "./RevenueImport";
+import { DEFAULT_LEAD_ROWS, FUNNEL_ROWS, fmtMoney, fmtNum, fmtPct, leadKey, yearSummary } from "@/lib/ceoTracker";
+import { loadMonths } from "@/lib/ceoTracker.server";
+import type { TeamLine } from "@/lib/teamPay";
+import { TeamPay } from "./TeamPay";
+import { TouchPoints } from "./TouchPoints";
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const shiftMonth = (month: string, by: number) => {
@@ -37,6 +42,11 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
     supabase.from("client_contracts").select("id, client_id, kind, start_date, months, end_date, status, term_number, note").order("start_date", { ascending: false }),
     supabase.from("revenue_entries").select("paid_on, amount, batch_id, batch_name, created_at"),
   ]);
+  // The owner's own numbers from the CEO tracker: this year so far, today's touch points and team pay.
+  const owner = isOwner(agency, userId);
+  const thisMonth = today.slice(0, 7);
+  const ytd = owner ? await loadMonths(agency.id, `${today.slice(0, 4)}-01`, thisMonth) : null;
+  const viewed = !owner ? null : ytd!.find((m) => m.month === month) ?? (await loadMonths(agency.id, month, month))[0];
   // Dismissed ones (say, an existing client paying from another email) stay hidden.
   const signups = (signupRows ?? []).filter((n) => !n.dismissed_at);
   // Each client's current contract (the newest term), and how many terms they've had.
@@ -145,11 +155,8 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
-      <div className="stats ceo-totals">
-        <div className="stat"><b>{money(yearTotal)}</b><span>Brought in this year, {year} year to date{(imported ?? []).some((r) => r.paid_on.startsWith(year)) ? " · includes imported revenue" : ""}</span></div>
-      </div>
-
-      <div className="stats">
+      <div className="stats ceo-stats">
+        <div className="stat"><b>{money(yearTotal)}</b><span>Brought in, {year} so far{(imported ?? []).some((r) => r.paid_on.startsWith(year)) ? " · includes imported" : ""}</span></div>
         <div className="stat"><b>{money(mrr)}</b><span>Monthly recurring revenue · {rows.filter((r) => r.fee > 0).length} paying clients</span></div>
         <div className="stat"><b>{money(collected)}</b><span>Collected for {monthLabel(month).split(" ")[0]}</span></div>
         <div className={`stat ${owed ? "warn" : ""}`}><b>{money(owed)}</b><span>Still outstanding</span></div>
@@ -187,7 +194,18 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      <CeoTabs tabs={[
+      {owner && ytd && (() => {
+        const cur = ytd.at(-1)!;
+        const d = Number(today.slice(8));
+        const rows = cur.data.leadRows ?? DEFAULT_LEAD_ROWS;
+        const outreach = rows.map((r) => ({ key: leadKey(r), label: r }));
+        return (
+          <TouchPoints day={today} outreach={outreach} funnel={FUNNEL_ROWS}
+            initial={Object.fromEntries([...outreach, ...FUNNEL_ROWS].map((r) => [r.key, cur.daily[r.key]?.[d] ?? 0]))} />
+        );
+      })()}
+
+      <CeoTabs title="Money in" tabs={[
         { id: "month", label: `Clients this ${month === today.slice(0, 7) ? "month" : monthLabel(month).split(" ")[0]}`, count: rows.length, content: (
           <>
         <div className="tablewrap">
@@ -278,6 +296,56 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
         ) : <p className="note">No clients starting after {monthLabel(month).split(" ")[0]}.</p> },
       ]} />
 
+      {owner && viewed && (
+        <TeamPay key={month} month={month} initial={(viewed.data.team ?? []) as TeamLine[]} revenue={mrr} today={today}
+          members={(members ?? []).filter((m) => m.user_id !== agency.owner_id)}
+          managed={Object.fromEntries((members ?? []).map((m) => [m.user_id, (clients ?? []).filter((c) => c.account_manager_id === m.user_id).length]))} />
+      )}
+
+      {owner && ytd && (() => {
+        const y = yearSummary(ytd);
+        const monthsSoFar = Number(thisMonth.slice(5));
+        const paying = rows.filter((r) => r.fee > 0);
+        const newThisYear = (clients ?? []).filter((c) => (billingStart(c) ?? "").startsWith(year)).length;
+        const line = (label: string, value: string, note?: string) => (
+          <div><dt>{label}{note && <span className="note"> · {note}</span>}</dt><dd>{value}</dd></div>
+        );
+        return (
+          <section className="panel" aria-labelledby="h-ytd">
+            <div className="sec-head"><h2 id="h-ytd">Your year so far</h2><span className="note">January to {monthLabel(thisMonth).split(" ")[0]} {year} · from this dashboard and your CEO tracker</span></div>
+            <div className="ytd-grid">
+              <div><h3>Overall</h3><dl className="ytd">
+                {line("Brought in", money(yearTotal))}
+                {line("Average a month", money(yearTotal / monthsSoFar))}
+                {line("Average retainer", paying.length ? money(paying.reduce((n, r) => n + r.fee, 0) / paying.length) : "—")}
+                {line("Profit margin", fmtPct(y.margin))}
+                {line("Team pay", fmtMoney(y.salary))}
+              </dl></div>
+              <div><h3>Delivery</h3><dl className="ytd">
+                {line("Current clients", String(rows.length))}
+                {line("New clients this year", String(newThisYear))}
+                {line("Clients upgraded", fmtNum(y.upgraded, 0))}
+                {line("Client cancellations", fmtNum(y.cancellations, 0))}
+                {line("Client churn", fmtPct(y.churn), "cancellations ÷ clients")}
+              </dl></div>
+              <div><h3>Sales</h3><dl className="ytd">
+                {line("Discovery calls offered", fmtNum(y.callsOffered, 0))}
+                {line("Discovery calls had", fmtNum(y.callsHad, 0))}
+                {line("Show rate", fmtPct(y.showRate))}
+                {line("New clients signed", fmtNum(y.signed, 0))}
+                {line("Close rate", fmtPct(y.closeRate))}
+              </dl></div>
+              <div><h3>Lead gen</h3><dl className="ytd">
+                {line("Total touch points", fmtNum(y.touchPoints, 0))}
+                {line("Touch points per call", fmtNum(y.touchPerCall))}
+                {line("Inbound leads", fmtNum(y.inboundLeads, 0))}
+                {line("Calls from inbound", fmtNum(y.inboundCalls, 0))}
+              </dl></div>
+            </div>
+          </section>
+        );
+      })()}
+
 
 
       {(contractRows ?? []).length > 0 && (() => {
@@ -336,12 +404,15 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
           <p className="note">This month&apos;s recurring revenue is {money(mrr)}, so a full month collected reaches that.</p>
         </div>
         <div className="panel">
-          <h2>Paid status from Dubsado</h2>
-          <p className="note">
-            Payments come in through Zapier: Dubsado &ldquo;Payment Received&rdquo; → Webhooks by Zapier (POST) to <code>/api/webhooks/dubsado-payment</code>,
-            with the same secret as the contract zap, sending the client&apos;s email, the amount and the payment date. Matching is by the client&apos;s Dubsado email.
-            You can also mark a client paid by hand.
-          </p>
+          <h2>Payments and past revenue</h2>
+          <details className="history-fold">
+            <summary><span className="note">How payments come in from Dubsado</span></summary>
+            <p className="note">
+              Payments come in through Zapier: Dubsado &ldquo;Payment Received&rdquo; → Webhooks by Zapier (POST) to <code>/api/webhooks/dubsado-payment</code>,
+              with the same secret as the contract zap, sending the client&apos;s email, the amount and the payment date. Matching is by the client&apos;s Dubsado email.
+              You can also mark a client paid by hand.
+            </p>
+          </details>
           <h3 style={{ marginTop: 8 }}>Past revenue</h3>
           <p className="note">Money from earlier this year, before the portal, imported from a spreadsheet. It counts toward the year-to-date total and the 6-month chart.</p>
           <ImportRevenue clients={(clients ?? []).map((c) => ({ id: c.id, name: c.name }))} loggedKeys={portalPaid.map((i) => `${i.client_id}|${String(i.month).slice(0, 7)}`)}

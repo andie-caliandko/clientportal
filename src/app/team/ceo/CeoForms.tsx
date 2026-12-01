@@ -8,47 +8,66 @@ import { dismissSignup, saveBilling, saveCeoSharing, setInvoicePaid } from "./ac
 export type PastMonth = { month: string; label: string; paid: boolean; amount: number | null; source: string | null; paidOn: string | null };
 
 /** A client's fee, invoice day and payment history (for months before the portal, too). */
+const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+
 export function EditBilling({ clientId, clientName, fee, day, history, label }: {
   clientId: string; clientName: string; fee: number; day: number | null; history: PastMonth[]; label: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(saveBilling, {});
+  const [feeText, setFeeText] = useState(fee ? String(fee) : "");
+  const [dayValue, setDayValue] = useState(day ? String(day) : "");
   useEffect(() => { if (state.ok) setOpen(false); }, [state]);
+  const amount = Number(feeText.replace(/[$,\s]/g, ""));
+  const paidCount = history.filter((h) => h.paid).length;
   return (
     <>
-      <button type="button" className="fee-btn" onClick={() => setOpen(true)}>{label}</button>
+      <button type="button" className="fee-btn" onClick={() => { setFeeText(fee ? String(fee) : ""); setDayValue(day ? String(day) : ""); setOpen(true); }}>{label}</button>
       {open && (
-        <Modal title={`${clientName} · billing`} onClose={() => setOpen(false)} wide>
-          <form action={action} style={{ display: "grid", gap: 14 }}>
+        <Modal title={`${clientName} · fee`} onClose={() => setOpen(false)} wide>
+          <form action={action} className="fee-form">
             <input type="hidden" name="client" value={clientId} />
-            <div className="row top">
-              <div className="field"><label htmlFor="bf-fee">Monthly fee</label><input className="input" id="bf-fee" name="fee" inputMode="decimal" defaultValue={fee || ""} placeholder="2500" />
-                <span className="note">For a one-time project, put the project fee here.</span></div>
-              <div className="field"><label htmlFor="bf-day">Invoice due on day</label><input className="input" id="bf-day" name="day" inputMode="numeric" defaultValue={day ?? ""} placeholder="1" />
-                <span className="note">Day of the month, 1 to 31. After it passes, an unpaid invoice shows as late.</span></div>
+            <div className="fee-fields">
+              <div className="field"><label htmlFor="bf-fee">Monthly fee</label>
+                <span className="fee-input"><i aria-hidden="true">$</i>
+                  <input className="input" id="bf-fee" name="fee" inputMode="decimal" value={feeText} onChange={(e) => setFeeText(e.target.value)} placeholder="2,500" autoFocus /></span>
+                <span className="note">For a one-time project, the project fee.</span></div>
+              <div className="field"><label htmlFor="bf-day">Invoice due</label>
+                <select className="sel" id="bf-day" name="day" value={dayValue} onChange={(e) => setDayValue(e.target.value)}>
+                  <option value="">No set day</option>
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>The {ord(d)} of each month</option>)}
+                </select>
+                <span className="note">After that day, an unpaid invoice shows as late.</span></div>
             </div>
-            <div className="pay-history">
-              <h3>Payment history</h3>
-              <p className="note">Tick the months they&apos;ve paid, including before this platform, and add the date if you know it. Change the amount if it was different from their fee. Payments from Dubsado tick themselves.</p>
-              <div className="tablewrap">
-                <table>
-                  <thead><tr><th scope="col">Month</th><th scope="col">Paid</th><th scope="col">Paid on</th><th scope="col">Amount</th></tr></thead>
-                  <tbody>
-                    {history.map((h) => (
-                      <tr key={h.month}>
-                        <td>{h.label}<input type="hidden" name="month" value={h.month} /></td>
-                        <td><label className="row" style={{ alignItems: "center", gap: 6 }}><input type="checkbox" name={`paid:${h.month}`} defaultChecked={h.paid} />{h.source === "dubsado" && h.paid && <span className="note">from Dubsado</span>}</label></td>
-                        <td><input className="input pay-amt" type="date" name={`date:${h.month}`} defaultValue={h.paidOn ?? ""} min={`${h.month}-01`} max={`${h.month}-31`} aria-label={`${h.label} paid on`} /></td>
-                        <td><input className="input pay-amt" name={`amount:${h.month}`} inputMode="decimal" defaultValue={h.amount ?? (h.paid ? "" : fee || "")} aria-label={`${h.label} amount`} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <p className="fee-summary">
+              {Number.isFinite(amount) && amount > 0
+                ? <>Bills <b>{amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: amount % 1 ? 2 : 0 })}</b>{dayValue ? <> on the <b>{ord(Number(dayValue))}</b> of each month</> : " each month"}.</>
+                : "No fee set yet."}
+            </p>
+            {history.length > 0 && (
+              <details className="history-fold pay-history">
+                <summary><h3>Payment history</h3><span className="note">{paidCount} of {history.length} month{history.length === 1 ? "" : "s"} paid · open to tick past months or change an amount</span></summary>
+                <p className="note">Tick the months they&apos;ve paid, including before this platform, and add the date if you know it. Payments from Dubsado tick themselves.</p>
+                <div className="tablewrap">
+                  <table>
+                    <thead><tr><th scope="col">Month</th><th scope="col">Paid</th><th scope="col">Paid on</th><th scope="col">Amount</th></tr></thead>
+                    <tbody>
+                      {history.map((h) => (
+                        <tr key={h.month}>
+                          <td>{h.label}<input type="hidden" name="month" value={h.month} /></td>
+                          <td><label className="row" style={{ alignItems: "center", gap: 6 }}><input type="checkbox" name={`paid:${h.month}`} defaultChecked={h.paid} aria-label={`${h.label} paid`} />{h.source === "dubsado" && h.paid && <span className="note">from Dubsado</span>}</label></td>
+                          <td><input className="input pay-amt" type="date" name={`date:${h.month}`} defaultValue={h.paidOn ?? ""} min={`${h.month}-01`} max={`${h.month}-31`} aria-label={`${h.label} paid on`} /></td>
+                          <td><input className="input pay-amt" name={`amount:${h.month}`} inputMode="decimal" defaultValue={h.amount ?? (h.paid ? "" : fee || "")} aria-label={`${h.label} amount`} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
             {state.error && <p className="error">{state.error}</p>}
             <div className="row">
-              <button className="btn sm" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+              <button className="btn sm" disabled={pending}>{pending ? "Saving…" : "Save fee"}</button>
               <button type="button" className="btn sm line" onClick={() => setOpen(false)}>Cancel</button>
             </div>
           </form>

@@ -2,7 +2,7 @@ import { Logo } from "@/lib/brand";
 import { requireTeam } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/types";
 import { signOut } from "../login/actions";
-import { TeamNav } from "./TeamNav";
+import { TeamNav, ViewToggle } from "./TeamNav";
 import { MyPhoto } from "./TeamForms";
 import { RunningPill } from "./time/TimeForms";
 import { canSeeCeo, canSeeScorecards, isOwner } from "@/lib/ceo";
@@ -26,11 +26,12 @@ export default async function TeamLayout({ children, modal }: { children: React.
           <div className="brand" style={{ padding: 0 }}><Logo brand={agency.brand} name={agency.name} height={52} /></div>
           {notes.userId && <Bell userId={notes.userId} initial={notes.items} />}
         </div>
-        <TeamNav isAdmin={member.role === "admin"} isCreator={member.role === "creator"} showCeo={canSeeCeo(agency, member.user_id, member.role)} showTracker={isOwner(agency, member.user_id)} showScorecards={canSeeScorecards(agency, member.user_id, member.role)} />
+        <TeamNav isAdmin={member.role === "admin"} isCreator={member.role === "creator"} showCeo={canSeeCeo(agency, member.user_id, member.role)} showTracker={isOwner(agency, member.user_id)} showScorecards={canSeeScorecards(agency, member.user_id, member.role)} ownerViews={isOwner(agency, member.user_id)} />
       </aside>
       <main className="main">
         {/* Today's date, and you in the top right, on every page whatever its length. */}
         <div className="me-top">
+          {isOwner(agency, member.user_id) && <ViewToggle />}
           <p className="me-top-date">
             {new Date().toLocaleDateString("en-US", { timeZone: agency.timezone, weekday: "long", month: "long", day: "numeric", year: "numeric" })}
           </p>
