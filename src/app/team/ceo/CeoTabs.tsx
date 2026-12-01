@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /** Tabs on one panel (like "Clients this month" and "Starting later"); switching doesn't reload the page. */
-export function CeoTabs({ tabs, label = "Clients", title }: { tabs: { id: string; label: string; count: number; content: React.ReactNode }[]; label?: string; title?: string }) {
+export function CeoTabs({ tabs, label = "Clients", title }: { tabs: { id: string; label: string; count?: number; content: React.ReactNode }[]; label?: string; title?: string }) {
   const [on, setOn] = useState(tabs[0]?.id);
   const current = tabs.find((t) => t.id === on) ?? tabs[0];
   return (
@@ -12,7 +12,7 @@ export function CeoTabs({ tabs, label = "Clients", title }: { tabs: { id: string
       <div className="tabs ceo-tabs" role="tablist" aria-label={label}>
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={t.id === current.id} aria-controls={`panel-${t.id}`} onClick={() => setOn(t.id)}>
-            {t.label} <span className="tab-count">{t.count}</span>
+            {t.label}{t.count !== undefined && <> <span className="tab-count">{t.count}</span></>}
           </button>
         ))}
       </div>

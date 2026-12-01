@@ -1449,3 +1449,6 @@ a.shoot-ev { display: block; }
 .fee-input i { font-style: normal; color: var(--ink-2); font-weight: 600; }
 .fee-input .input { flex: 1; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .fee-summary { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.tp-day { margin: -8px 0 14px; font-weight: 600; color: var(--head); }
+.tp-add { gap: 8px; }
+.tp-add .input { flex: 1; min-width: 0; padding: 6px 10px; }

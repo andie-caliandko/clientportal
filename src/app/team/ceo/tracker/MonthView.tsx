@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import {
   BUDGET, DEFAULT_LEAD_ROWS, FUNNEL_ROWS, MAGNET, fmtMoney, fmtNum, fmtPct, leadKey, monthSummary,
@@ -12,13 +11,17 @@ import { TeamPay } from "../TeamPay";
 import { TouchPoints } from "../TouchPoints";
 import type { TeamLine } from "@/lib/teamPay";
 
-export function MonthView({ month, initial, initialDaily, days, income, today, members, managed }: {
+export function MonthView({ month, initial, initialDaily, days, income, today, members, managed, moneyIn }: {
   month: string; initial: MonthData; initialDaily: Daily; days: number; income: IncomeRow[]; today: string;
   /** Teammates and how many accounts each manages, for team pay. */
   members: { user_id: string; display_name: string }[]; managed: Record<string, number>;
+  /** Money in (clients, fees, invoices), rendered on the server. */
+  moneyIn: React.ReactNode;
 }) {
   const { data: d, save, state, setState, setData } = useSheet<MonthData>(month, initial);
   const [daily, setDailyState] = useState<Daily>(initialDaily);
+  // The day being logged in Touch points: today in the current month, otherwise the month's last day.
+  const [logDay, setLogDay] = useState(month === today.slice(0, 7) ? Number(today.slice(8)) : days);
   const s = monthSummary(d, daily, income);
   const leadRows = d.leadRows ?? DEFAULT_LEAD_ROWS;
   const extra = d.extraIncome ?? [];
@@ -33,8 +36,6 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
     setState("error" in r && r.error ? "error" : "saved");
   };
   const n = (k: keyof MonthData) => (v: number | undefined) => save({ [k]: v ?? null } as Partial<MonthData>);
-  const dayList = Array.from({ length: days }, (_, i) => i + 1);
-  const weekday = (day: number) => new Date(`${month}-${String(day).padStart(2, "0")}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "narrow" });
 
   return (
     <div className="trk">
@@ -52,18 +53,31 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
         <div className="stat calc"><span>Profit margin</span><b>{fmtPct(s.margin)}</b></div>
       </section>
 
-      {month === today.slice(0, 7) && (() => {
-        const day = Number(today.slice(8));
-        const outreach = leadRows.map((r) => ({ key: leadKey(r), label: r }));
-        return (
-          <TouchPoints day={today} outreach={outreach} funnel={FUNNEL_ROWS}
-            initial={Object.fromEntries([...outreach, ...FUNNEL_ROWS].map((r) => [r.key, daily[r.key]?.[day] ?? 0]))}
-            onChange={(key, value) => setDailyState((prev) => ({ ...prev, [key]: { ...(prev[key] ?? {}), [day]: value } }))} />
-        );
-      })()}
+      <TouchPoints day={`${month}-${String(logDay).padStart(2, "0")}`}
+        values={Object.fromEntries([...leadRows.map(leadKey), ...FUNNEL_ROWS.map((r) => r.key)].map((k) => [k, daily[k]?.[logDay] ?? 0]))}
+        onSet={(key, value) => cell(logDay, key, value)}
+        onDay={{
+          prev: logDay > 1 ? () => setLogDay(logDay - 1) : null,
+          next: logDay < days ? () => setLogDay(logDay + 1) : null,
+          today: month === today.slice(0, 7) && logDay !== Number(today.slice(8)) ? () => setLogDay(Number(today.slice(8))) : null,
+        }}
+        outreach={leadRows.map((r) => ({ key: leadKey(r), label: r }))} funnel={FUNNEL_ROWS}
+        onAddChannel={(v) => !leadRows.includes(v) && save({ leadRows: [...leadRows, v] })}
+        onRemoveChannel={(v) => save({ leadRows: leadRows.filter((x) => x !== v) })} />
 
-      <section className="trk-pay" aria-label="What you can pay yourself">
-        <div className="trk-col">
+      {moneyIn}
+      <section className="trk-two" aria-label="Other income and what you can pay yourself">
+        <div className="panel" aria-labelledby="h-other-income">
+          <div className="trk-head">
+            <h2 id="h-other-income">Other income</h2>
+            <p className="note">Anything that came in this month outside a client&apos;s fee above, like a one-time project or add-on.</p>
+          </div>
+          <ul className="trk-lines">
+            {extra.map((x) => <EditLine key={x.id} line={x} what="Payment" onSave={(patch) => save({ extraIncome: extra.map((e) => (e.id === x.id ? { ...e, ...patch } : e)) })} onRemove={() => save({ extraIncome: extra.filter((e) => e.id !== x.id) })} />)}
+          </ul>
+          <AddRow placeholder="Add a payment" onAdd={(v) => save({ extraIncome: [...extra, { id: newId(), label: v, amount: 0 }] })} />
+          <p className="trk-total"><span>Total income this month</span><b>{fmtMoney(s.incomeTotal)}</b></p>
+        </div>
         <div className="panel trk-payme">
           <p className="eyebrow">What you can pay yourself</p>
           <p className="trk-big">{fmtMoney(s.takeHome)}</p>
@@ -77,27 +91,6 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
             <div><dt>Reinvest in the business (<Num kind="pct" className="mini" label="Reinvest rate" value={s.reinvestRate} onSave={(v) => save({ reinvestRate: v ?? 0.3 })} />)</dt><dd>− {fmtMoney(s.reinvest)}</dd></div>
             <div className="strong"><dt>You can pay yourself</dt><dd>{fmtMoney(s.takeHome)}</dd></div>
           </dl>
-        </div>
-        </div>
-
-        <div className="panel">
-          <div className="trk-head">
-            <h2>Income</h2>
-            <p className="note">Clients on a monthly retainer, from your <Link href={`/team/ceo?month=${month}`}>CEO dashboard</Link>. Change a fee or mark a payment there. Add anything else here.</p>
-          </div>
-          <ul className="trk-lines">
-            {income.map((r) => (
-              <li key={r.id}>
-                <span className="trk-line-name">{r.clientId ? <Link href={`/team/clients/${r.clientId}`}>{r.label}</Link> : r.label}</span>
-                <span className={`pill ${r.status === "paid" ? "ok" : future ? "info" : "warn"}`}>{r.status === "paid" ? "Paid" : future ? "Projected" : "Not paid yet"}</span>
-                <b className="kn">{fmtMoney(r.amount)}</b>
-              </li>
-            ))}
-            {extra.map((x) => <EditLine key={x.id} line={x} what="Payment" onSave={(patch) => save({ extraIncome: extra.map((e) => (e.id === x.id ? { ...e, ...patch } : e)) })} onRemove={() => save({ extraIncome: extra.filter((e) => e.id !== x.id) })} />)}
-          </ul>
-          {!income.length && !extra.length && <p className="note">No clients on a monthly retainer this month yet.</p>}
-          <AddRow placeholder="Add a client or payment" onAdd={(v) => save({ extraIncome: [...extra, { id: newId(), label: v, amount: 0 }] })} />
-          <p className="trk-total"><span>Total income</span><b>{fmtMoney(s.incomeTotal)}</b></p>
         </div>
       </section>
 
@@ -137,25 +130,6 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
           <Row label="Revenue per team member" calc>{fmtMoney(s.revenuePerMember)}</Row>
           <Row label="Total team pay" calc>{fmtMoney(s.salary)}</Row>
         </Card>
-      </section>
-
-      <section className="panel">
-        <div className="trk-head"><h2>Lead generation tracking</h2><p className="note">Type how many you did each day. Outreach rows add up to your touch points.</p></div>
-        <div className="tablewrap trk-gridwrap">
-          <table className="trk-grid">
-            <thead><tr><th scope="col">Day</th>{dayList.map((x) => <th key={x} scope="col"><small>{weekday(x)}</small>{x}</th>)}<th scope="col">Total</th></tr></thead>
-            <tbody>
-              <tr className="trk-sub"><th colSpan={days + 2} scope="colgroup">Outreach</th></tr>
-              {leadRows.map((r) => (
-                <GridRow key={r} label={r} k={leadKey(r)} daily={daily} days={dayList} onCell={cell}
-                  onRemove={() => save({ leadRows: leadRows.filter((x) => x !== r) })} />
-              ))}
-              <tr><td colSpan={days + 2}><AddRow placeholder="Add an outreach source (like LinkedIn)" onAdd={(v) => !leadRows.includes(v) && save({ leadRows: [...leadRows, v] })} /></td></tr>
-              <tr className="trk-sub"><th colSpan={days + 2} scope="colgroup">Sales</th></tr>
-              {FUNNEL_ROWS.map((r) => <GridRow key={r.key} label={r.label} k={r.key} daily={daily} days={dayList} onCell={cell} />)}
-            </tbody>
-          </table>
-        </div>
       </section>
 
       <section className="panel">
@@ -234,28 +208,6 @@ function EditLine({ line, what, onSave, onRemove }: { line: Line; what: string; 
       <Num kind="money" label={`${line.label || what} amount`} value={line.amount} onSave={(v) => onSave({ amount: v ?? 0 })} />
       <button type="button" className="trk-x" aria-label={`Remove ${line.label || what}`} onClick={onRemove}>×</button>
     </li>
-  );
-}
-
-function GridRow({ label, k, daily, days, onCell, onRemove }: {
-  label: string; k: string; daily: Daily; days: number[]; onCell: (day: number, key: string, v: number) => void; onRemove?: () => void;
-}) {
-  const total = Object.values(daily[k] ?? {}).reduce((a, b) => a + b, 0);
-  return (
-    <tr>
-      <th scope="row"><span className="trk-rowname">{label}{onRemove && <button type="button" className="trk-x" aria-label={`Remove ${label}`} onClick={onRemove}>×</button>}</span></th>
-      {days.map((x) => <td key={x}><Cell value={daily[k]?.[x]} label={`${label}, day ${x}`} onSave={(v) => onCell(x, k, v)} /></td>)}
-      <td className="kn"><b>{fmtNum(total, 0)}</b></td>
-    </tr>
-  );
-}
-
-function Cell({ value, label, onSave }: { value: number | undefined; label: string; onSave: (v: number) => void }) {
-  const [text, setText] = useState(value ? String(value) : "");
-  return (
-    <input className="trk-cell" inputMode="numeric" aria-label={label} value={text}
-      onChange={(e) => setText(e.target.value.replace(/[^\d.]/g, ""))}
-      onBlur={() => { const v = Number(text || 0); if (Number.isFinite(v) && v !== (value ?? 0)) onSave(v); }} />
   );
 }
 

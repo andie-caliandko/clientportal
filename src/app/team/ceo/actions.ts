@@ -55,7 +55,7 @@ export async function saveBilling(_: Result, form: FormData): Promise<Result> {
       if (invErr) return { error: "The fee saved, but the payment history couldn't be." };
     }
   }
-  revalidatePath("/team/ceo");
+  revalidatePath("/team/ceo", "layout");
   return { ok: "Saved." };
 }
 
@@ -83,7 +83,7 @@ export async function setInvoicePaid(clientId: string, month: string, paid: bool
     });
     const { error } = await (await createClient()).from("client_invoices").upsert(rows, { onConflict: "client_id,month" });
     if (error) return { error: "That couldn't be saved." };
-    revalidatePath("/team/ceo");
+    revalidatePath("/team/ceo", "layout");
     return { ok: `Paid in full: ${months} months covered.` };
   }
   if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Pick a month." };
@@ -99,7 +99,7 @@ export async function setInvoicePaid(clientId: string, month: string, paid: bool
     { onConflict: "client_id,month" },
   );
   if (error) return { error: "That couldn't be saved." };
-  revalidatePath("/team/ceo");
+  revalidatePath("/team/ceo", "layout");
   return { ok: paid ? `Marked paid for ${new Date(`${forMonth}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" })}.` : "Marked unpaid." };
 }
 
@@ -154,7 +154,7 @@ export async function saveContract(_: Result, form: FormData): Promise<Result> {
     await supabase.from("clients").update({ start_date: start }).eq("id", clientId);
     revalidatePath(`/team/clients/${clientId}`);
   }
-  revalidatePath("/team/ceo");
+  revalidatePath("/team/ceo", "layout");
   return { ok: "Saved." };
 }
 
@@ -179,7 +179,7 @@ export async function renewContract(_: Result, form: FormData): Promise<Result> 
   if (error) return { error: "The renewal couldn't be saved." };
   // Any open renewal or follow-up task for this client is done.
   await supabase.from("tasks").update({ status: "done", completed_at: new Date().toISOString() }).eq("client_id", c.client_id).eq("source", "renewal").neq("status", "done");
-  revalidatePath("/team/ceo");
+  revalidatePath("/team/ceo", "layout");
   revalidatePath("/team");
   return { ok: "Renewed." };
 }
@@ -190,7 +190,7 @@ export async function endContract(id: string): Promise<Result> {
   const supabase = await createClient();
   const { data } = await supabase.from("client_contracts").update({ status: "ended" }).eq("id", id).select("client_id").maybeSingle();
   if (data) await supabase.from("tasks").update({ status: "done", completed_at: new Date().toISOString() }).eq("client_id", data.client_id).eq("source", "renewal").neq("status", "done");
-  revalidatePath("/team/ceo");
+  revalidatePath("/team/ceo", "layout");
   return { ok: "Marked as not renewing." };
 }
 
@@ -200,7 +200,7 @@ export async function dismissSignup(id: string): Promise<Result> {
   const supabase = await createClient();
   const { data } = await supabase.from("client_signups").update({ dismissed_at: new Date().toISOString() }).eq("id", id).select("setup_task_id").maybeSingle();
   if (data?.setup_task_id) await supabase.from("tasks").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", data.setup_task_id).neq("status", "done");
-  revalidatePath("/team/ceo");
+  revalidatePath("/team/ceo", "layout");
   return data ? { ok: "Dismissed." } : { error: "That couldn't be dismissed." };
 }
 
@@ -234,7 +234,7 @@ export async function importRevenue(batchName: string, rows: { paid_on: string; 
     const { error } = await supabase.from("revenue_entries").insert(insert.slice(i, i + 500));
     if (error) return { error: "The import couldn't be saved. Nothing was added." };
   }
-  revalidatePath("/team/ceo");
+  revalidatePath("/team/ceo", "layout");
   return { ok: `Added ${insert.length} line${insert.length === 1 ? "" : "s"}${skipped ? `, left out ${skipped} already logged in the portal` : ""}.`, added: insert.length, skipped };
 }
 
@@ -242,7 +242,7 @@ export async function importRevenue(batchName: string, rows: { paid_on: string; 
 export async function removeRevenueBatch(batchId: string): Promise<Result> {
   await requireCeo();
   await (await createClient()).from("revenue_entries").delete().eq("batch_id", batchId);
-  revalidatePath("/team/ceo");
+  revalidatePath("/team/ceo", "layout");
   return { ok: "Import removed." };
 }
 
