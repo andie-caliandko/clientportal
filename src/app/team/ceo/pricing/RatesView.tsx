@@ -23,7 +23,7 @@ export function RatesView({ initial, offers, team, expenses }: {
   };
   const r = rates(s, team.lines, expenses.lines);
   const cap = capacity(offers, s.clients, r);
-  const from = (m: string | null) => (m ? `from your ${monthName(m)} CEO tracker` : "add it in the CEO tracker");
+  const from = (m: string | null) => (m ? `from your ${monthName(m)} monthly close-out` : "add it in your monthly close-out");
 
   return (
     <div className="trk">
@@ -79,7 +79,7 @@ export function RatesView({ initial, offers, team, expenses }: {
                 </tbody>
               </table>
             </div>
-          ) : <p className="note">No team pay yet. <Link href="/team/ceo/tracker">Add it in the CEO tracker</Link>.</p>}
+          ) : <p className="note">No team pay yet. <Link href="/team/ceo/tracker">Add it in your monthly close-out</Link>.</p>}
           <dl className="trk-dl">
             <div><dt>Team pay</dt><dd>{fmtMoney(r.teamPay)}</dd></div>
             <div><dt>Expenses ({expenses.month ? monthName(expenses.month, "short") : "none yet"})</dt><dd>{fmtMoney(r.opex)}</dd></div>

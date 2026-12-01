@@ -7,8 +7,10 @@ import { SaveNote, type SaveState } from "./tracker/TrackerBits";
 type Row = { key: string; label: string };
 
 /** Today's lead generation, one tap at a time. Same numbers as the daily grid in the CEO tracker. */
-export function TouchPoints({ day, outreach, funnel, initial, goal = 15 }: {
+export function TouchPoints({ day, outreach, funnel, initial, goal = 15, onChange }: {
   day: string;
+  /** Tells the page a count changed, so the daily grid below shows it too. */
+  onChange?: (key: string, value: number) => void;
   outreach: Row[];
   funnel: Row[];
   initial: Record<string, number>;
@@ -20,9 +22,13 @@ export function TouchPoints({ day, outreach, funnel, initial, goal = 15 }: {
     const next = Math.max(0, (values[key] ?? 0) + by);
     if (next === (values[key] ?? 0)) return;
     setValues((v) => ({ ...v, [key]: next }));
+    onChange?.(key, next);
     setState("saving");
     const r = await setDaily(day, key, next).catch(() => ({ error: "x" }));
-    if (r.error) setValues((v) => ({ ...v, [key]: (v[key] ?? 0) - by }));
+    if (r.error) {
+      setValues((v) => ({ ...v, [key]: (v[key] ?? 0) - by }));
+      onChange?.(key, next - by);
+    }
     setState(r.error ? "error" : "saved");
   };
   const touches = outreach.reduce((n, r) => n + (values[r.key] ?? 0), 0);
@@ -50,7 +56,7 @@ export function TouchPoints({ day, outreach, funnel, initial, goal = 15 }: {
         <span className="row" style={{ alignItems: "center" }}><SaveNote state={state} /><span className="tp-total"><b>{touches}</b> of {goal}</span></span>
       </div>
       <div className="progress" aria-hidden="true"><i style={{ width: `${Math.min(100, (touches / goal) * 100)}%` }} /></div>
-      <p className="note" style={{ margin: "8px 0 14px" }}>{dayLabel}. Tap + as you reach out. It adds to the daily grid in your CEO tracker.</p>
+      <p className="note" style={{ margin: "8px 0 14px" }}>{dayLabel}. Tap + as you reach out. It adds to today in the daily grid below.</p>
       <h3 className="tp-group">Outreach</h3>
       {counters(outreach)}
       <h3 className="tp-group">Sales calls</h3>

@@ -9,11 +9,8 @@ import { AddClientButton } from "../TeamForms";
 import { RenewContract, SetContract } from "./ContractForms";
 import { contractStatus } from "@/lib/contracts";
 import { ImportRevenue, RemoveBatch } from "./RevenueImport";
-import { DEFAULT_LEAD_ROWS, FUNNEL_ROWS, fmtMoney, fmtNum, fmtPct, leadKey, yearSummary } from "@/lib/ceoTracker";
+import { fmtMoney, fmtNum, fmtPct, yearSummary } from "@/lib/ceoTracker";
 import { loadMonths } from "@/lib/ceoTracker.server";
-import type { TeamLine } from "@/lib/teamPay";
-import { TeamPay } from "./TeamPay";
-import { TouchPoints } from "./TouchPoints";
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const shiftMonth = (month: string, by: number) => {
@@ -46,7 +43,6 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
   const owner = isOwner(agency, userId);
   const thisMonth = today.slice(0, 7);
   const ytd = owner ? await loadMonths(agency.id, `${today.slice(0, 4)}-01`, thisMonth) : null;
-  const viewed = !owner ? null : ytd!.find((m) => m.month === month) ?? (await loadMonths(agency.id, month, month))[0];
   // Dismissed ones (say, an existing client paying from another email) stay hidden.
   const signups = (signupRows ?? []).filter((n) => !n.dismissed_at);
   // Each client's current contract (the newest term), and how many terms they've had.
@@ -163,6 +159,50 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
         <div className={`stat ${late.length ? "crit" : ""}`}><b>{paidCount} of {rows.length}</b><span>Paid this month{late.length ? ` · ${late.length} late` : ""}</span></div>
       </div>
 
+      {owner && ytd && (() => {
+        const y = yearSummary(ytd);
+        const monthsSoFar = Number(thisMonth.slice(5));
+        const paying = rows.filter((r) => r.fee > 0);
+        const newThisYear = (clients ?? []).filter((c) => (billingStart(c) ?? "").startsWith(year)).length;
+        const line = (label: string, value: string, note?: string) => (
+          <div><dt>{label}{note && <span className="note"> · {note}</span>}</dt><dd>{value}</dd></div>
+        );
+        return (
+          <section className="panel" aria-labelledby="h-ytd">
+            <div className="sec-head"><h2 id="h-ytd">Your year so far</h2><span className="note">January to {monthLabel(thisMonth).split(" ")[0]} {year} · from this dashboard and your monthly close-out</span></div>
+            <div className="ytd-grid">
+              <div><h3>Overall</h3><dl className="ytd">
+                {line("Brought in", money(yearTotal))}
+                {line("Average a month", money(yearTotal / monthsSoFar))}
+                {line("Average retainer", paying.length ? money(paying.reduce((n, r) => n + r.fee, 0) / paying.length) : "—")}
+                {line("Profit margin", fmtPct(y.margin))}
+                {line("Team pay", fmtMoney(y.salary))}
+              </dl></div>
+              <div><h3>Delivery</h3><dl className="ytd">
+                {line("Current clients", String(rows.length))}
+                {line("New clients this year", String(newThisYear))}
+                {line("Clients upgraded", fmtNum(y.upgraded, 0))}
+                {line("Client cancellations", fmtNum(y.cancellations, 0))}
+                {line("Client churn", fmtPct(y.churn), "cancellations ÷ clients")}
+              </dl></div>
+              <div><h3>Sales</h3><dl className="ytd">
+                {line("Discovery calls offered", fmtNum(y.callsOffered, 0))}
+                {line("Discovery calls had", fmtNum(y.callsHad, 0))}
+                {line("Show rate", fmtPct(y.showRate))}
+                {line("New clients signed", fmtNum(y.signed, 0))}
+                {line("Close rate", fmtPct(y.closeRate))}
+              </dl></div>
+              <div><h3>Lead gen</h3><dl className="ytd">
+                {line("Total touch points", fmtNum(y.touchPoints, 0))}
+                {line("Touch points per call", fmtNum(y.touchPerCall))}
+                {line("Inbound leads", fmtNum(y.inboundLeads, 0))}
+                {line("Calls from inbound", fmtNum(y.inboundCalls, 0))}
+              </dl></div>
+            </div>
+          </section>
+        );
+      })()}
+
       {(signups ?? []).length > 0 && (
         <div className="panel new-signups">
           <div>
@@ -193,17 +233,6 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
           </div>
         </div>
       )}
-
-      {owner && ytd && (() => {
-        const cur = ytd.at(-1)!;
-        const d = Number(today.slice(8));
-        const rows = cur.data.leadRows ?? DEFAULT_LEAD_ROWS;
-        const outreach = rows.map((r) => ({ key: leadKey(r), label: r }));
-        return (
-          <TouchPoints day={today} outreach={outreach} funnel={FUNNEL_ROWS}
-            initial={Object.fromEntries([...outreach, ...FUNNEL_ROWS].map((r) => [r.key, cur.daily[r.key]?.[d] ?? 0]))} />
-        );
-      })()}
 
       <CeoTabs title="Money in" tabs={[
         { id: "month", label: `Clients this ${month === today.slice(0, 7) ? "month" : monthLabel(month).split(" ")[0]}`, count: rows.length, content: (
@@ -296,55 +325,6 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
         ) : <p className="note">No clients starting after {monthLabel(month).split(" ")[0]}.</p> },
       ]} />
 
-      {owner && viewed && (
-        <TeamPay key={month} month={month} initial={(viewed.data.team ?? []) as TeamLine[]} revenue={mrr} today={today}
-          members={(members ?? []).filter((m) => m.user_id !== agency.owner_id)}
-          managed={Object.fromEntries((members ?? []).map((m) => [m.user_id, (clients ?? []).filter((c) => c.account_manager_id === m.user_id).length]))} />
-      )}
-
-      {owner && ytd && (() => {
-        const y = yearSummary(ytd);
-        const monthsSoFar = Number(thisMonth.slice(5));
-        const paying = rows.filter((r) => r.fee > 0);
-        const newThisYear = (clients ?? []).filter((c) => (billingStart(c) ?? "").startsWith(year)).length;
-        const line = (label: string, value: string, note?: string) => (
-          <div><dt>{label}{note && <span className="note"> · {note}</span>}</dt><dd>{value}</dd></div>
-        );
-        return (
-          <section className="panel" aria-labelledby="h-ytd">
-            <div className="sec-head"><h2 id="h-ytd">Your year so far</h2><span className="note">January to {monthLabel(thisMonth).split(" ")[0]} {year} · from this dashboard and your CEO tracker</span></div>
-            <div className="ytd-grid">
-              <div><h3>Overall</h3><dl className="ytd">
-                {line("Brought in", money(yearTotal))}
-                {line("Average a month", money(yearTotal / monthsSoFar))}
-                {line("Average retainer", paying.length ? money(paying.reduce((n, r) => n + r.fee, 0) / paying.length) : "—")}
-                {line("Profit margin", fmtPct(y.margin))}
-                {line("Team pay", fmtMoney(y.salary))}
-              </dl></div>
-              <div><h3>Delivery</h3><dl className="ytd">
-                {line("Current clients", String(rows.length))}
-                {line("New clients this year", String(newThisYear))}
-                {line("Clients upgraded", fmtNum(y.upgraded, 0))}
-                {line("Client cancellations", fmtNum(y.cancellations, 0))}
-                {line("Client churn", fmtPct(y.churn), "cancellations ÷ clients")}
-              </dl></div>
-              <div><h3>Sales</h3><dl className="ytd">
-                {line("Discovery calls offered", fmtNum(y.callsOffered, 0))}
-                {line("Discovery calls had", fmtNum(y.callsHad, 0))}
-                {line("Show rate", fmtPct(y.showRate))}
-                {line("New clients signed", fmtNum(y.signed, 0))}
-                {line("Close rate", fmtPct(y.closeRate))}
-              </dl></div>
-              <div><h3>Lead gen</h3><dl className="ytd">
-                {line("Total touch points", fmtNum(y.touchPoints, 0))}
-                {line("Touch points per call", fmtNum(y.touchPerCall))}
-                {line("Inbound leads", fmtNum(y.inboundLeads, 0))}
-                {line("Calls from inbound", fmtNum(y.inboundCalls, 0))}
-              </dl></div>
-            </div>
-          </section>
-        );
-      })()}
 
 
 

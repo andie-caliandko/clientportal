@@ -7,8 +7,10 @@ import { newId, Num, SaveNote, Text, type SaveState } from "./tracker/TrackerBit
 import { saveTeamPay } from "./actions";
 
 /** Money out: what each team member costs a month, how they're paid, and a log of every change. */
-export function TeamPay({ month, initial, revenue, members, managed, today }: {
+export function TeamPay({ month, initial, revenue, members, managed, today, onChange }: {
   month: string;
+  /** Tells the page the new team pay, so totals like profit update right away. */
+  onChange?: (team: TeamLine[]) => void;
   initial: TeamLine[];
   /** This month's recurring revenue, for "% of revenue". */
   revenue: number;
@@ -24,6 +26,7 @@ export function TeamPay({ month, initial, revenue, members, managed, today }: {
   const persist = async (next: TeamLine[]) => {
     const withCost = next.map((t) => ({ ...t, amount: monthlyCost(t) }));
     setTeam(withCost);
+    onChange?.(withCost);
     setState("saving");
     const r = await saveTeamPay(month, withCost).catch(() => ({ error: "x" }));
     setState(r.error ? "error" : "saved");
@@ -123,7 +126,7 @@ export function TeamPay({ month, initial, revenue, members, managed, today }: {
       </div>
       <div className="row" style={{ alignItems: "center", marginTop: 12 }}>
         <button type="button" className="btn sm line" onClick={() => persist([...team, { id: newId(), label: "New team member", amount: 0, paidBy: "salary", rate: 0, notes: [] }])}>+ Add team member</button>
-        <span className="note">Salary is the monthly amount. Per account and hourly are pay × accounts or hours. This is the same team pay as your CEO tracker, so profit and what you can pay yourself stay in step.</span>
+        <span className="note">Salary is the monthly amount. Per account and hourly are pay × accounts or hours. This is the same team pay your monthly close-out uses, so profit and what you can pay yourself stay in step.</span>
       </div>
     </section>
   );

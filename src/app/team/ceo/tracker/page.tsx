@@ -6,7 +6,6 @@ import { loadMonth, loadMonths, loadVision } from "@/lib/ceoTracker.server";
 import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { ExportPdf } from "./ExportPdf";
-import { LeadsView, type Lead } from "./LeadsView";
 import { MonthView } from "./MonthView";
 import { VisionView } from "./VisionView";
 import { YearView } from "./YearView";
@@ -16,7 +15,6 @@ export const dynamic = "force-dynamic";
 const VIEWS = [
   { id: "month", label: "Month" },
   { id: "year", label: "Year" },
-  { id: "leads", label: "Leads" },
   { id: "vision", label: "North Star" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
@@ -26,7 +24,7 @@ const shiftMonth = (month: string, by: number) => {
   return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
 };
 
-/** The owner's monthly scorecard, lead tracker and North Star vision (their CEO spreadsheet, in the portal). Never shared. */
+/** The owner's monthly close-out: touch points, team pay, the monthly scorecard, the year and the North Star vision (their CEO spreadsheet, in the portal). Never shared. */
 export default async function CeoTracker({ searchParams }: { searchParams: Promise<{ view?: string; month?: string; year?: string }> }) {
   const { agency, userId } = await requireTeam();
   // Only the owner, even when the CEO dashboard is shared with admins.
@@ -41,13 +39,16 @@ export default async function CeoTracker({ searchParams }: { searchParams: Promi
 
   let body: React.ReactNode;
   if (view === "month") {
-    const m = await loadMonth(agency.id, month);
-    body = <MonthView key={month} month={month} initial={m.data} initialDaily={m.daily} days={m.days} income={m.income} today={today} />;
+    const supabase = await createClient();
+    const [m, { data: members }, { data: clients }] = await Promise.all([
+      loadMonth(agency.id, month),
+      supabase.from("agency_members").select("user_id, display_name").eq("agency_id", agency.id).neq("user_id", agency.owner_id ?? "").order("display_name"),
+      supabase.from("clients").select("account_manager_id").is("archived_at", null),
+    ]);
+    const managed = Object.fromEntries((members ?? []).map((x) => [x.user_id, (clients ?? []).filter((c) => c.account_manager_id === x.user_id).length]));
+    body = <MonthView key={month} month={month} initial={m.data} initialDaily={m.daily} days={m.days} income={m.income} today={today} members={members ?? []} managed={managed} />;
   } else if (view === "year") {
     body = <YearView year={year} months={await loadMonths(agency.id, `${year}-01`, `${year}-12`)} today={today} />;
-  } else if (view === "leads") {
-    const { data } = await (await createClient()).from("ceo_leads").select("*").eq("agency_id", agency.id).order("created_at", { ascending: false });
-    body = <LeadsView initial={(data ?? []) as Lead[]} today={today} />;
   } else {
     const [vision, months] = await Promise.all([loadVision(agency.id), loadMonths(agency.id, `${thisYear}-01`, today.slice(0, 7))]);
     const y = yearSummary(months);
@@ -64,7 +65,7 @@ export default async function CeoTracker({ searchParams }: { searchParams: Promi
       <div className="top">
         <div>
           <p className="eyebrow">Only you{view === "month" ? ` · ${monthName(month)}` : view === "year" ? ` · ${year}` : ""}</p>
-          <h1 style={{ marginTop: 6 }}>CEO tracker</h1>
+          <h1 style={{ marginTop: 6 }}>Monthly close-out</h1>
         </div>
         <div className="row" style={{ alignItems: "center" }}>
           {view === "month" && (
@@ -83,7 +84,7 @@ export default async function CeoTracker({ searchParams }: { searchParams: Promi
           <ExportPdf current={view === "year" ? `${year}-01` : month} years={years} />
         </div>
       </div>
-      <nav className="tabs ceo-tabs trk-views" aria-label="CEO tracker">
+      <nav className="tabs ceo-tabs trk-views" aria-label="Monthly close-out">
         {VIEWS.map((v) => <Link key={v.id} href={here(v.id)} aria-selected={v.id === view} aria-current={v.id === view ? "page" : undefined}>{v.label}</Link>)}
       </nav>
       {body}

@@ -8,16 +8,20 @@ import {
 } from "@/lib/ceoTracker";
 import { setDaily } from "./actions";
 import { Num, SaveNote, Text, newId, useSheet } from "./TrackerBits";
+import { TeamPay } from "../TeamPay";
+import { TouchPoints } from "../TouchPoints";
+import type { TeamLine } from "@/lib/teamPay";
 
-export function MonthView({ month, initial, initialDaily, days, income, today }: {
+export function MonthView({ month, initial, initialDaily, days, income, today, members, managed }: {
   month: string; initial: MonthData; initialDaily: Daily; days: number; income: IncomeRow[]; today: string;
+  /** Teammates and how many accounts each manages, for team pay. */
+  members: { user_id: string; display_name: string }[]; managed: Record<string, number>;
 }) {
-  const { data: d, save, state, setState } = useSheet<MonthData>(month, initial);
+  const { data: d, save, state, setState, setData } = useSheet<MonthData>(month, initial);
   const [daily, setDailyState] = useState<Daily>(initialDaily);
   const s = monthSummary(d, daily, income);
   const leadRows = d.leadRows ?? DEFAULT_LEAD_ROWS;
   const extra = d.extraIncome ?? [];
-  const team = d.team ?? [];
   const expenses = d.expenses ?? [];
   const fromPortal = income.reduce((n, r) => n + r.amount, 0);
   const future = month > today.slice(0, 7);
@@ -48,6 +52,16 @@ export function MonthView({ month, initial, initialDaily, days, income, today }:
         <div className="stat calc"><span>Profit margin</span><b>{fmtPct(s.margin)}</b></div>
       </section>
 
+      {month === today.slice(0, 7) && (() => {
+        const day = Number(today.slice(8));
+        const outreach = leadRows.map((r) => ({ key: leadKey(r), label: r }));
+        return (
+          <TouchPoints day={today} outreach={outreach} funnel={FUNNEL_ROWS}
+            initial={Object.fromEntries([...outreach, ...FUNNEL_ROWS].map((r) => [r.key, daily[r.key]?.[day] ?? 0]))}
+            onChange={(key, value) => setDailyState((prev) => ({ ...prev, [key]: { ...(prev[key] ?? {}), [day]: value } }))} />
+        );
+      })()}
+
       <section className="trk-pay" aria-label="What you can pay yourself">
         <div className="trk-col">
         <div className="panel trk-payme">
@@ -63,14 +77,6 @@ export function MonthView({ month, initial, initialDaily, days, income, today }:
             <div><dt>Reinvest in the business (<Num kind="pct" className="mini" label="Reinvest rate" value={s.reinvestRate} onSave={(v) => save({ reinvestRate: v ?? 0.3 })} />)</dt><dd>− {fmtMoney(s.reinvest)}</dd></div>
             <div className="strong"><dt>You can pay yourself</dt><dd>{fmtMoney(s.takeHome)}</dd></div>
           </dl>
-        </div>
-        <div className="panel trk-fill">
-          <div className="trk-head"><h2>Team pay</h2><p className="note">What you paid each team member or contractor this month. It starts with last month&apos;s amounts.</p></div>
-          <ul className="trk-lines">
-            {team.map((t) => <EditLine key={t.id} line={t} what="Team member" onSave={(patch) => save({ team: team.map((e) => (e.id === t.id ? { ...e, ...patch } : e)) })} onRemove={() => save({ team: team.filter((e) => e.id !== t.id) })} />)}
-          </ul>
-          <AddRow placeholder="Add a team member or contractor" onAdd={(v) => save({ team: [...team, { id: newId(), label: v, amount: 0 }] })} />
-          <p className="trk-total"><span>Total team pay</span><b>{fmtMoney(s.salary)}</b></p>
         </div>
         </div>
 
@@ -94,6 +100,9 @@ export function MonthView({ month, initial, initialDaily, days, income, today }:
           <p className="trk-total"><span>Total income</span><b>{fmtMoney(s.incomeTotal)}</b></p>
         </div>
       </section>
+
+      <TeamPay key={month} month={month} initial={(d.team ?? []) as TeamLine[]} revenue={s.incomeTotal} today={today}
+        members={members} managed={managed} onChange={(team) => setData((prev) => ({ ...prev, team }))} />
 
       <section className="trk-cards" aria-label="Scorecard">
         <Card title="Mindset">
@@ -124,7 +133,7 @@ export function MonthView({ month, initial, initialDaily, days, income, today }:
           <Row label="Client churn" calc>{fmtPct(s.churn)}</Row>
         </Card>
         <Card title="Team">
-          <Row label="Team members"><Num label="Team members" value={d.teamMembers} onSave={n("teamMembers")} placeholder={team.length ? String(team.length) : undefined} /></Row>
+          <Row label="Team members"><Num label="Team members" value={d.teamMembers} onSave={n("teamMembers")} placeholder={d.team?.length ? String(d.team.length) : undefined} /></Row>
           <Row label="Revenue per team member" calc>{fmtMoney(s.revenuePerMember)}</Row>
           <Row label="Total team pay" calc>{fmtMoney(s.salary)}</Row>
         </Card>

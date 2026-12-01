@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="CEO tracker ${label.replace(/[^\w\s-]/g, "")}.pdf"`,
+      "Content-Disposition": `attachment; filename="Monthly close-out ${label.replace(/[^\w\s-]/g, "")}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

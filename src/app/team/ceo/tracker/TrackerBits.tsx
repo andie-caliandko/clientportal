@@ -20,7 +20,7 @@ export function useSheet<T extends object>(key: string, initial: T) {
     if ("error" in r && r.error) setState("error");
     else if (!pending.current) setState("saved");
   }, [key]);
-  return { data, save, state, setState };
+  return { data, save, state, setState, setData };
 }
 
 export function SaveNote({ state }: { state: SaveState }) {
