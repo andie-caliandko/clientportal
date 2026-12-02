@@ -162,21 +162,27 @@ export default async function ClientDetail({
     </div>
   );
   // Questionnaires: under Onboarding on today's page, their own card under Questionnaires & files in the new layout.
+  // Every questionnaire: the ones sent by project, plus any answered before questionnaires were sent that way.
+  const sentList = (sentRows.data ?? []) as SentForm[];
+  const answeredEarlier = [...new Set(((questions.data ?? []) as Question[]).filter((q) => answerBy[q.id]).map((q) => q.form))]
+    .filter((f) => !sentList.some((r) => r.form === f))
+    .map((f) => ({ form: f, sent_at: null as string | null, submitted_at: null as string | null }));
+  const formRows = inOrder([...sentList.map((r) => ({ form: r.form as string, sent_at: r.sent_at as string | null, submitted_at: r.submitted_at })), ...answeredEarlier]);
   const questionnaires = (
     <>
           <h3 className="eyebrow" style={{ margin: "6px 0 0" }}>Questionnaires</h3>
           <ul className="list">
-            {inOrder((sentRows.data ?? []) as SentForm[]).map((r) => (
+            {formRows.map((r) => (
               <li key={r.form}>
                 {formTitle(r.form)}
                 <span className="r">
-                  {r.submitted_at ? <span className="pill ok">Sent back {short(r.submitted_at)}</span> : <span className="note">Sent {short(r.sent_at)}, waiting</span>}
+                  {r.submitted_at ? <span className="pill ok">Sent back {short(r.submitted_at)}</span> : r.sent_at ? <span className="note">Sent {short(r.sent_at)}, waiting</span> : <span className="pill ok">Answered</span>}
                   <AnswersButton clientId={client.id} clientName={client.name} form={r.form} title={formTitle(r.form)}
                     items={((questions.data ?? []) as Question[]).filter((q) => q.form === r.form).map((q) => ({ id: q.id, position: q.position, prompt: q.prompt, answer: answerBy[q.id] ?? "" }))} />
                 </span>
               </li>
             ))}
-            {!sentRows.data?.length && <li className="note">None sent yet.</li>}
+            {!formRows.length && <li className="note">None sent yet.</li>}
           </ul>
           {canEdit && (
             <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
@@ -470,17 +476,17 @@ export default async function ClientDetail({
           <div className="panel">
             <h2>Questionnaires</h2>
           <ul className="list">
-              {inOrder((sentRows.data ?? []) as SentForm[]).map((r) => (
+              {formRows.map((r) => (
                 <li key={r.form}>
                   {formTitle(r.form)}
                   <span className="r">
-                    {r.submitted_at ? <span className="pill ok">Sent back {short(r.submitted_at)}</span> : <span className="note">Sent {short(r.sent_at)}, waiting</span>}
+                    {r.submitted_at ? <span className="pill ok">Sent back {short(r.submitted_at)}</span> : r.sent_at ? <span className="note">Sent {short(r.sent_at)}, waiting</span> : <span className="pill ok">Answered</span>}
                     <AnswersButton clientId={client.id} clientName={client.name} form={r.form} title={formTitle(r.form)}
                       items={((questions.data ?? []) as Question[]).filter((q) => q.form === r.form).map((q) => ({ id: q.id, position: q.position, prompt: q.prompt, answer: answerBy[q.id] ?? "" }))} />
                   </span>
                 </li>
               ))}
-              {!sentRows.data?.length && <li className="note">None sent yet.</li>}
+              {!formRows.length && <li className="note">None sent yet.</li>}
             </ul>
             {canEdit && (
               <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
