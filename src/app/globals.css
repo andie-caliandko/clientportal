@@ -1807,3 +1807,15 @@ main select.sel:not(.field select):not(.tdet select):focus-visible { outline: no
 
 /* Mark Complete: a light green on hover, a touch deeper once done. */
 .mark-complete:hover, .mark-complete:focus-visible { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
+
+/* In progress is blue, on the board and in the task pop-up. */
+:root { --prog: #2D5E9E; --prog-soft: #DDE8F6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --prog: #A8C6EE; --prog-soft: #1F2D42; } }
+:root[data-theme="dark"] { --prog: #A8C6EE; --prog-soft: #1F2D42; }
+.t-doing { background: var(--prog-soft); color: var(--prog); font-weight: 600; }
+.tdet-progress { display: inline-flex; align-items: center; gap: 8px; padding: .45em 1em; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--prog) 40%, var(--line)); background: var(--surface); color: var(--prog); font-size: .88rem; font-weight: 500; cursor: pointer; transition: background .15s, border-color .15s; }
+.tdet-progress span { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; }
+.tdet-progress:hover { background: var(--prog-soft); }
+.tdet-progress.on { background: var(--prog-soft); border-color: var(--prog); font-weight: 600; }
+.tdet-progress.on span { background: currentColor; }
+.tdet .tdet-val > select.tdet-plain { flex: 0 1 auto; max-width: 230px; }

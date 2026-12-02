@@ -58,7 +58,6 @@ export async function TaskDetail({ id, inModal = false }: { id: string; inModal?
         <div className="tdet-tags">
           {(task.auto || !task.created_by) && <span className="tdet-tag auto">Added automatically</span>}
           {repeatLabel(task.repeat) && <span className="tdet-tag repeat">↻ Repeats {repeatLabel(task.repeat)!.toLowerCase()}</span>}
-          {task.status === "doing" && <span className="tdet-tag">In progress</span>}
         </div>
         <p className="note tdet-source">
           {SOURCE[task.source] ?? task.source} · {created}

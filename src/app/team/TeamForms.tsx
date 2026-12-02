@@ -533,6 +533,7 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
   const [assignee, setAssignee] = useState(task.assignee);
   const [due, setDue] = useState(task.due);
   const [waiting, setWaiting] = useState(task.status === "waiting");
+  const [doing, setDoing] = useState(task.status === "doing");
   const [state, action, pending] = useActionState(updateTask, {});
   const router = useRouter();
   useEffect(() => {
@@ -560,7 +561,7 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
     if (key === "later" && !(due > addDays(today, 6) || !due)) setDue(addDays(today, 14));
   };
   // Leaving Waiting On Client puts it back to do; otherwise the status stays as it was.
-  const status = waiting ? "waiting" : task.status === "waiting" ? "todo" : task.status;
+  const status = waiting ? "waiting" : doing ? "doing" : task.status === "waiting" || task.status === "doing" ? "todo" : task.status;
   const dueLabel = due ? new Date(`${due}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) : null;
 
   return (
@@ -590,6 +591,12 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
               title={forClient ? "Tasks assigned to the client stay in Waiting On Client." : "Move it to another column"}>
               {SECTIONS.filter((x) => (x.key !== "overdue" && x.key !== "recent") || x.key === section).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
             </select>
+            {section !== "waiting" && (
+              <button type="button" className={`tdet-progress ${doing ? "on" : ""}`} aria-pressed={doing} onClick={() => setDoing(!doing)}
+                title={doing ? "Click to take it out of progress" : "Mark it as in progress"}>
+                <span aria-hidden="true" />{doing ? "In Progress" : "Start Progress"}
+              </button>
+            )}
           </div>
         </div>
 
