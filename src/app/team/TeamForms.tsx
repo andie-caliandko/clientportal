@@ -505,35 +505,22 @@ export function DeleteClientForm({ clientId, name }: { clientId: string; name: s
   );
 }
 
-/** The board's columns, as a task's "section" in the pop-up. Date columns set the due date. */
-const SECTIONS = [
-  { key: "recent", label: "Recently Assigned" },
-  { key: "overdue", label: "Overdue" },
-  { key: "today", label: "Due Today" },
-  { key: "week", label: "Next 7 Days" },
-  { key: "later", label: "Due Later" },
-  { key: "waiting", label: "Waiting On Client" },
-] as const;
+/** Today on this computer, yyyy-mm-dd (for coloring the due date). */
+const todayKey = () => new Date().toLocaleDateString("en-CA");
 
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-
-export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = false, today, isNew = false }: {
+export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = false }: {
   task: { id: string; title: string; status: string; note: string; client: string; assignee: string; due: string; repeat?: string | null };
   clients: Opt[];
   people: TaskPeople;
   readOnly: boolean;
   /** In the task pop-up: close it after saving and refresh the page behind. */
   closeOnSave?: boolean;
-  /** yyyy-mm-dd in the agency's time zone. */
-  today: string;
-  /** Added in the last two days (the Recently Assigned column). */
-  isNew?: boolean;
 }) {
   const [client, setClient] = useState(task.client);
   const [assignee, setAssignee] = useState(task.assignee);
   const [due, setDue] = useState(task.due);
-  const [waiting, setWaiting] = useState(task.status === "waiting");
-  const [doing, setDoing] = useState(task.status === "doing");
+  // Done is the Mark Complete button; the dropdown covers the rest.
+  const [status, setStatus] = useState(task.status === "done" ? "done" : task.status);
   const [state, action, pending] = useActionState(updateTask, {});
   const router = useRouter();
   useEffect(() => {
@@ -547,27 +534,13 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
   const clientName = clients.find((c) => c.id === client)?.name;
   const forClient = assignee.startsWith("client:");
 
-  // Same rules as the board: waiting wins, then late, then today, then new, then the date.
-  const section = forClient || waiting ? "waiting"
-    : due && due < today ? "overdue"
-    : due === today ? "today"
-    : isNew ? "recent"
-    : due && due <= addDays(today, 6) ? "week"
-    : "later";
-  const moveTo = (key: string) => {
-    setWaiting(key === "waiting");
-    if (key === "today") setDue(today);
-    if (key === "week" && !(due > today && due <= addDays(today, 6))) setDue(addDays(today, 1));
-    if (key === "later" && !(due > addDays(today, 6) || !due)) setDue(addDays(today, 14));
-  };
-  // Leaving Waiting On Client puts it back to do; otherwise the status stays as it was.
-  const status = waiting ? "waiting" : doing ? "doing" : task.status === "waiting" || task.status === "doing" ? "todo" : task.status;
+  const shownStatus = forClient ? "waiting" : status;
   const dueLabel = due ? new Date(`${due}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) : null;
 
   return (
     <form action={action} className="tdet">
       <input type="hidden" name="id" value={task.id} />
-      <input type="hidden" name="status" value={status} />
+      <input type="hidden" name="status" value={shownStatus} />
       <fieldset disabled={readOnly} className="tdet-fields">
         <label className="sr-only" htmlFor="e-title">Task</label>
         <input className="tdet-title" id="e-title" name="title" defaultValue={task.title} required />
@@ -586,23 +559,20 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
                 {team.map((m) => <option key={m.user_id} value={`team:${m.user_id}`}>{m.display_name}{m.user_id === people.me ? " (me)" : ""}</option>)}
               </optgroup>
             </select>
-            <label className="sr-only" htmlFor="e-section">Column</label>
-            <select className="sel tdet-section" id="e-section" value={section} disabled={forClient} onChange={(e) => moveTo(e.target.value)}
-              title={forClient ? "Tasks assigned to the client stay in Waiting On Client." : "Move it to another column"}>
-              {SECTIONS.filter((x) => (x.key !== "overdue" && x.key !== "recent") || x.key === section).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+            <label className="sr-only" htmlFor="e-status">Status</label>
+            <select className={`sel tdet-section st-${shownStatus}`} id="e-status" value={shownStatus} disabled={forClient} onChange={(e) => setStatus(e.target.value)}
+              title={forClient ? "Tasks assigned to the client are always waiting on them." : "Status"}>
+              <option value="todo">To Do</option>
+              <option value="doing">In Progress</option>
+              <option value="waiting">Waiting On Client</option>
+              {shownStatus === "done" && <option value="done">Done</option>}
             </select>
-            {section !== "waiting" && (
-              <button type="button" className={`tdet-progress ${doing ? "on" : ""}`} aria-pressed={doing} onClick={() => setDoing(!doing)}
-                title={doing ? "Click to take it out of progress" : "Mark it as in progress"}>
-                <span aria-hidden="true" />{doing ? "In Progress" : "Start Progress"}
-              </button>
-            )}
           </div>
         </div>
 
         <div className="tdet-row">
           <label htmlFor="e-due">Due date</label>
-          <div className={`tdet-val tdet-due ${section === "overdue" ? "late" : section === "today" ? "soon" : ""}`}>
+          <div className={`tdet-val tdet-due ${due && due < todayKey() ? "late" : due === todayKey() ? "soon" : ""}`}>
             <span className="tdet-cal" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="5" width="16" height="15" rx="2.5" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>
             </span>

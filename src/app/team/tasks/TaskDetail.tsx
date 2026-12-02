@@ -47,7 +47,6 @@ export async function TaskDetail({ id, inModal = false }: { id: string; inModal?
     : task.client_id && isClientFacing(task) && !task.assignee_id
       ? "client:all"
       : task.assignee_id ? `team:${task.assignee_id}` : `team:${userId}`;
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: agency.timezone }).format(new Date());
   const created = new Date(task.created_at).toLocaleString("en-US", { timeZone: agency.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (
@@ -85,8 +84,6 @@ export async function TaskDetail({ id, inModal = false }: { id: string; inModal?
           people={people}
           readOnly={!canEdit}
           closeOnSave={inModal}
-          today={today}
-          isNew={Date.parse(task.created_at) >= Date.now() - 2 * 86_400_000}
         />
       </div>
       {canEdit && (inModal ? <DeleteTaskInModal id={task.id} /> : (

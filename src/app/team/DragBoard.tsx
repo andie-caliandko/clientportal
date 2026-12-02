@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { setTaskStatus } from "./actions";
+import { moveTaskToLane, setTaskStatus } from "./actions";
 import { queueDone } from "./UndoDone";
 
 // Drag task cards between columns (To do, In progress, Waiting on client) or
@@ -26,7 +26,9 @@ export function DragBoard({ enabled, className = "board", children }: { enabled:
       return;
     }
     startTransition(async () => {
-      await setTaskStatus(id, status);
+      // Lanes (the Tasks board) move by date; plain columns change the status.
+      if (status.startsWith("lane:")) await moveTaskToLane(id, status.slice(5));
+      else await setTaskStatus(id, status);
       router.refresh();
     });
   };

@@ -937,6 +937,33 @@ export async function setTaskStatus(id: string, status: string) {
   if (before.client_id) revalidatePath(`/team/clients/${before.client_id}`);
 }
 
+/**
+ * A task dragged onto a board column. Date columns set the due date to match
+ * (today, tomorrow, or two weeks out) unless it already fits; Waiting On Client
+ * changes the status instead. Leaving Waiting On Client puts it back to do.
+ */
+export async function moveTaskToLane(id: string, lane: string) {
+  const v = await requireEditor();
+  if (lane === "waiting") return setTaskStatus(id, "waiting");
+  if (!["today", "week", "later"].includes(lane)) return;
+  const supabase = await createClient();
+  const { data: t } = await supabase.from("tasks").select("status, due_at, client_id").eq("id", id).maybeSingle();
+  if (!t) return;
+  const tz = v.agency.timezone;
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d);
+  const today = day(new Date());
+  const plus = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const due = t.due_at ? day(new Date(t.due_at)) : null;
+  const fits = lane === "today" ? due === today : lane === "week" ? !!due && due > today && due <= plus(6) : !due || due > plus(6);
+  const update: { due_at?: string; status?: string } = {};
+  if (!fits) update.due_at = dateAtHour(lane === "today" ? today : lane === "week" ? plus(1) : plus(14), 17, tz).toISOString();
+  if (t.status === "waiting") update.status = "todo";
+  if (!Object.keys(update).length) return;
+  await supabase.from("tasks").update(update).eq("id", id);
+  revalidatePath("/team");
+  if (t.client_id) revalidatePath(`/team/clients/${t.client_id}`);
+}
+
 /** Team adds a person to a client's portal (client seats are capped at 2). */
 export async function addClientContact(_: Result, form: FormData): Promise<Result> {
   const v = await requireTeam();

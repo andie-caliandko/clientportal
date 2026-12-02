@@ -1819,3 +1819,6 @@ main select.sel:not(.field select):not(.tdet select):focus-visible { outline: no
 .tdet-progress.on { background: var(--prog-soft); border-color: var(--prog); font-weight: 600; }
 .tdet-progress.on span { background: currentColor; }
 .tdet .tdet-val > select.tdet-plain { flex: 0 1 auto; max-width: 230px; }
+/* The status pill takes the status color: blue in progress, client color when waiting. */
+.tdet select.tdet-section.st-doing { color: var(--prog); background-color: var(--prog-soft); border-color: var(--prog); }
+.tdet select.tdet-section.st-waiting { color: var(--accent); background-color: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }

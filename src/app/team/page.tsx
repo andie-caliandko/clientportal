@@ -128,7 +128,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
       {!canEdit && <p className="note">You have view-only access. You can see tasks on your clients but can&apos;t change them.</p>}
       <div id="board" style={{ scrollMarginTop: 16 }} />
-      <p className="note lanes-hint">The board sorts itself by due date and updates on its own. Slide sideways to see every column.{canEdit && " Check a task off to finish it, or drag it to Waiting On Client."}</p>
+      <p className="note lanes-hint">The board sorts itself by due date and updates on its own. Slide sideways to see every column.{canEdit && " Check a task off to finish it, or drag it to another column: date columns change the due date."}</p>
       <AutoRefresh />
       <DragBoard enabled={canEdit} className="lanes">
         {LANES.map((lane) => {
@@ -136,7 +136,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           const cals = lane.key === "waiting" ? approvals : [];
           const n = items.length + cals.length;
           return (
-            <DropColumn status={lane.key === "waiting" ? "waiting" : "todo"} key={lane.key} id={`lane-${lane.key}`} className={`lane lane-${lane.key}`}>
+            <DropColumn status={`lane:${lane.key}`} key={lane.key} id={`lane-${lane.key}`} className={`lane lane-${lane.key}`}>
               <h2>{lane.label}<span>{n}</span></h2>
               {cals.map((c) => (
                 <ApprovalCard key={c.id} cal={c} clientName={clientName[c.client_id]} timeZone={agency.timezone} canEdit={canEdit} />
