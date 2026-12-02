@@ -52,7 +52,8 @@ export function TeamPay({ month, initial, revenue, members, managed, today, onCh
     <section className="panel" aria-labelledby="h-teampay">
       <div className="sec-head">
         <h2 id="h-teampay">Money out · your team</h2>
-        <span className="row" style={{ alignItems: "center" }}><SaveNote state={state} /><span className="note">{team.length} team member{team.length === 1 ? "" : "s"}</span></span>
+        <span className="row" style={{ alignItems: "center" }}><SaveNote state={state} /><span className="note">{team.length} team member{team.length === 1 ? "" : "s"}</span>
+          <button type="button" className="btn sm line" onClick={() => persist([...team, { id: newId(), label: "New team member", amount: 0, paidBy: "salary", rate: 0, notes: [] }])}>+ Add team member</button></span>
       </div>
       <div className="tablewrap">
         <table className="ceo-table tp-table">
@@ -125,7 +126,6 @@ export function TeamPay({ month, initial, revenue, members, managed, today, onCh
         </table>
       </div>
       <div className="row" style={{ alignItems: "center", marginTop: 12 }}>
-        <button type="button" className="btn sm line" onClick={() => persist([...team, { id: newId(), label: "New team member", amount: 0, paidBy: "salary", rate: 0, notes: [] }])}>+ Add team member</button>
         <span className="note">Salary is the monthly amount. Per account and hourly are pay × accounts or hours. This is the same team pay your monthly close-out uses, so profit and what you can pay yourself stay in step.</span>
       </div>
     </section>

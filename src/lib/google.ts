@@ -96,7 +96,9 @@ export async function googleStatus(agencyId: string) {
 export async function listCalendars(agencyId: string) {
   const i = await integration(agencyId);
   if (!i?.google_refresh_token) return [];
-  const token = await accessToken(i.google_refresh_token);
+  // An expired or revoked Google connection shows no calendars instead of breaking the Settings page.
+  const token = await accessToken(i.google_refresh_token).catch((err) => { console.error("Couldn't list Google calendars", err); return null; });
+  if (!token) return [];
   const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader", {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",

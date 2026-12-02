@@ -60,7 +60,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       )}
       <div className="cgrid">
         <div className="panel" style={{ gridColumn: "1 / -1" }}>
-          <h2>Google</h2>
+          <div className="card-head">
+            <h2>Google</h2>
+            {google.connected && <form action={disconnectGoogle}><ConfirmButton label="Disconnect Google" confirmLabel="Disconnect?" /></form>}
+          </div>
           <p className="note" style={{ maxWidth: "64ch" }}>
             Connect the agency&apos;s Google account and choose the calendar that holds your monthly due dates. Those
             dates show above Tasks every week, and client uploads are filed in Google Drive. This also connects your own
@@ -85,7 +88,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               ) : google.calendarName && <p className="note">Showing due dates from <b>{google.calendarName}</b>. Changes in Google show up here within 15 minutes.</p>}
               <h3 style={{ marginTop: 8 }}>Google Drive</h3>
               <DriveSettings waiting={driveWaiting ?? 0} withoutFolder={noFolder ?? 0} clientsFolder={agency.drive_clients_folder_id ?? null} />
-              <form action={disconnectGoogle}><ConfirmButton label="Disconnect Google" confirmLabel="Disconnect?" /></form>
             </>
           ) : (
             googleConfigured() && <div><a className="btn sm" href="/api/google/connect?for=agency">Connect Google</a></div>
@@ -107,7 +109,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </dl>
         </div>
         <div className="panel" style={{ alignSelf: "stretch" }}>
-          <h2>Team &amp; roles</h2>
+          <div className="card-head">
+            <h2>Team &amp; roles</h2>
+            <Link className="btn sm line" href="/team/team">Manage team</Link>
+          </div>
           <p className="note">{members?.length ?? 0} teammates. Three roles: Admin, Account manager and Creator.</p>
           <ul className="people">
             {(members ?? []).map((m) => {
@@ -130,7 +135,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               );
             })}
           </ul>
-          <div><Link className="btn sm line" href="/team/team">Manage team</Link></div>
         </div>
         {/* Left column stacks Onboarding and Content approvals beside the longer New-client tasks list. */}
         <div style={{ display: "grid", gap: 18, alignContent: "start" }}>
