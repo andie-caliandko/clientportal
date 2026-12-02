@@ -14,7 +14,8 @@ async function editorFor(clientId: string) {
   const v = await getViewer();
   if (!v) return null;
   if (v.kind === "client") return v.client.id === clientId ? v : null;
-  if (v.member.role === "creator") return null;
+  // On the team, only admins add, change or remove logins (account managers can still reveal them).
+  if (v.member.role !== "admin") return null;
   const { data: ok } = await (await createClient()).rpc("can_edit_client", { c: clientId });
   return ok ? v : null;
 }

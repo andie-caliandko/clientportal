@@ -1631,3 +1631,16 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 /* Client page: the client's tasks box, in sage so it reads as theirs. */
 .panel.client-tasks { background: color-mix(in srgb, var(--sage) 45%, var(--surface)); border-color: color-mix(in srgb, var(--sage) 80%, var(--line)); }
 .panel.client-tasks .list li { border-color: color-mix(in srgb, var(--primary) 12%, transparent); }
+
+/* Client page grids. Portal: cards keep their own height. Client details: pairs match, and buttons sit at the bottom. */
+.cgrid.pairs.portal-grid { align-items: start; }
+.cgrid.pairs.details-grid { align-items: stretch; grid-auto-flow: row dense; }
+.panel.pin-last { display: flex; flex-direction: column; }
+.panel.pin-last > :last-child { margin-top: auto; }
+/* Links and accounts: their key details in an even grid. */
+.info-grid { margin: 0; align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 22px; }
+.info-grid > div { display: grid; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); align-content: start; }
+.info-grid dt { font-family: var(--label); font-weight: 500; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.info-grid dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+/* Client page tasks: one tidy column of cards in each box. */
+.client-task-list { grid-template-columns: minmax(0, 1fr) !important; gap: 10px; }

@@ -26,6 +26,8 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 type Result = { error?: string; ok?: string };
 
 const VIEW_ONLY = "Creators have view-only access. Ask an admin or the account manager to make this change.";
+/** Client details (onboarding, people, links, logins, logo, projects, questionnaires): account managers can see them, only admins change them. */
+const ADMIN_ONLY = "Only admins can change client details. Ask an admin to make this change.";
 
 export async function addTask(_: Result, form: FormData): Promise<Result> {
   const v = await requireTeam();
@@ -217,7 +219,8 @@ export async function replyAsTeam(form: FormData) {
 }
 
 export async function setStep(form: FormData) {
-  await requireEditor();
+  // Client details: only admins change them.
+  await requireAdmin();
   const supabase = await createClient();
   const clientId = String(form.get("client"));
   const stepId = String(form.get("step"));
@@ -846,7 +849,7 @@ export async function saveNewClientTasks(_: Result, form: FormData): Promise<Res
 /** Account managers and admins can set the client's contract link from the onboarding panel. */
 export async function setContractLink(_: Result, form: FormData): Promise<Result> {
   const v = await requireTeam();
-  if (v.member.role === "creator") return { error: VIEW_ONLY };
+  if (v.member.role !== "admin") return { error: ADMIN_ONLY };
   const clientId = String(form.get("client"));
   const url = String(form.get("contract") ?? "").trim();
   if (url && !isUrl(url)) return { error: "Paste the full contract link, starting with https://" };
@@ -898,7 +901,7 @@ export async function archiveClient(form: FormData) {
 /** Saves (or clears) the client's logo after the browser uploaded it to storage. */
 export async function setClientLogo(input: { clientId: string; path: string | null }): Promise<Result> {
   const v = await requireTeam();
-  if (v.member.role === "creator") return { error: VIEW_ONLY };
+  if (v.member.role !== "admin") return { error: ADMIN_ONLY };
   const supabase = await createClient();
   const { data: ok } = await supabase.rpc("can_edit_client", { c: input.clientId });
   if (!ok) return { error: "You don't have access to change this client." };
@@ -937,7 +940,7 @@ export async function setTaskStatus(id: string, status: string) {
 /** Team adds a person to a client's portal (client seats are capped at 2). */
 export async function addClientContact(_: Result, form: FormData): Promise<Result> {
   const v = await requireTeam();
-  if (v.member.role === "creator") return { error: VIEW_ONLY };
+  if (v.member.role !== "admin") return { error: ADMIN_ONLY };
   const clientId = String(form.get("client"));
   const name = String(form.get("name") ?? "").trim();
   const email = String(form.get("email") ?? "").trim().toLowerCase();
@@ -963,7 +966,8 @@ export async function addClientContact(_: Result, form: FormData): Promise<Resul
 
 /** Take someone off a client's portal, the owner included. If the owner goes, the other person becomes the owner. */
 export async function removeClientContact(form: FormData) {
-  await requireEditor();
+  // Client details: only admins change them.
+  await requireAdmin();
   const clientId = String(form.get("client"));
   const userId = String(form.get("user"));
   const supabase = await createClient();
@@ -980,7 +984,8 @@ export async function removeClientContact(form: FormData) {
 
 /** Change the name a client contact goes by in their portal (greeting, menu and Members). */
 export async function renameClientContact(_: Result, form: FormData): Promise<Result> {
-  await requireEditor();
+  // Client details: only admins change them.
+  await requireAdmin();
   const clientId = String(form.get("client"));
   const userId = String(form.get("user"));
   const name = String(form.get("name") ?? "").trim().slice(0, 80);
@@ -1168,7 +1173,7 @@ export async function deleteBrief(form: FormData) {
  */
 export async function sendQuestionnaire(_: Result, form: FormData): Promise<Result> {
   const v = await requireTeam();
-  if (v.member.role === "creator") return { error: VIEW_ONLY };
+  if (v.member.role !== "admin") return { error: ADMIN_ONLY };
   const clientId = String(form.get("client") ?? "");
   const kind = String(form.get("form") ?? "");
   if (!isForm(kind)) return { error: "Choose which questionnaire to send." };
@@ -1282,7 +1287,7 @@ export async function saveProjectTasks(_: Result, form: FormData): Promise<Resul
  */
 export async function addProjectTasks(clientId: string, project: string, tasks: ProposedTask[]): Promise<Result> {
   const v = await requireTeam();
-  if (v.member.role === "creator") return { error: VIEW_ONLY };
+  if (v.member.role !== "admin") return { error: ADMIN_ONLY };
   if (!isProject(project)) return { error: "That project wasn't found." };
   const supabase = await createClient();
   const { data: canEdit } = await supabase.rpc("can_edit_client", { c: clientId });
@@ -1350,7 +1355,7 @@ export async function setSopFolder(_: Result, form: FormData): Promise<Result> {
 /** Send someone who hasn't joined their portal a fresh invite link. */
 export async function resendClientInvite(clientId: string, userId: string): Promise<Result> {
   const v = await requireTeam();
-  if (v.member.role === "creator") return { error: VIEW_ONLY };
+  if (v.member.role !== "admin") return { error: ADMIN_ONLY };
   const { data: canEdit } = await (await createClient()).rpc("can_edit_client", { c: clientId });
   if (!canEdit) return { error: "You don't have access to this client." };
   const { sendPortalInvite } = await import("@/lib/invites.server");
@@ -1362,7 +1367,7 @@ export async function resendClientInvite(clientId: string, userId: string): Prom
 /** Email a client contact who's already joined their sign-in page and a set-a-new-password link. */
 export async function sendClientLoginLink(clientId: string, userId: string): Promise<Result> {
   const v = await requireTeam();
-  if (v.member.role === "creator") return { error: VIEW_ONLY };
+  if (v.member.role !== "admin") return { error: ADMIN_ONLY };
   const supabase = await createClient();
   const { data: canEdit } = await supabase.rpc("can_edit_client", { c: clientId });
   if (!canEdit) return { error: "You don't have access to this client." };
@@ -1387,7 +1392,7 @@ export async function sendTeammateLoginLink(userId: string): Promise<Result> {
 /** Share a client's Google Drive folder with the people on their portal (or stop sharing). */
 export async function setDriveShared(clientId: string, on: boolean): Promise<Result> {
   const v = await requireTeam();
-  if (v.member.role === "creator") return { error: VIEW_ONLY };
+  if (v.member.role !== "admin") return { error: ADMIN_ONLY };
   const { data: canEdit } = await (await createClient()).rpc("can_edit_client", { c: clientId });
   if (!canEdit) return { error: "You don't have access to this client." };
   const { setClientDriveAccess } = await import("@/lib/drive");

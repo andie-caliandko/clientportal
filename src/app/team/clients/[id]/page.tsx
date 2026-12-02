@@ -177,7 +177,10 @@ export default async function ClientDetail({
   const DETAILS = new Set(["onboarding", "info", "logins"]);
   const show = (group: string) => (DETAILS.has(group) ? view === "details" : view === "portal");
   // Where each card sits on Client details: onboarding first, the team last.
-  const place = (n: number, wide = false): React.CSSProperties | undefined => (view === "details" ? { order: n, ...(wide ? { gridColumn: "1 / -1" } : {}) } : undefined);
+  const place = (n: number, wide = false, rows = 1): React.CSSProperties | undefined =>
+    view === "details" ? { order: n, ...(wide ? { gridColumn: "1 / -1" } : {}), ...(rows > 1 ? { gridRow: `span ${rows}` } : {}) } : undefined;
+  // Order on the Portal tab: calendar and reports first, then calls and shoots, then briefs and files.
+  const pplace = (n: number): React.CSSProperties | undefined => (view === "portal" ? { order: n } : undefined);
   const tabs = (
     <div className="tabs" role="tablist" aria-label="Client sections">
       <Link href={`/team/clients/${client.id}`} role="tab" aria-selected={tab === "portal" && view === "portal"}>Portal</Link>
@@ -187,10 +190,13 @@ export default async function ClientDetail({
     </div>
   );
   const tabsRow = (
-    <div className="row client-tabs-row" style={{ alignItems: "center" }}>
-      <span className="lyt-new" hidden />
-      {tabs}
-    </div>
+    <>
+      <div className="row client-tabs-row" style={{ alignItems: "center" }}>
+        <span className="lyt-new" hidden />
+        {tabs}
+      </div>
+      {view === "details" && tab === "portal" && !isAdmin && <p className="readonly">View only. Admins change client details; you can see everything here.</p>}
+    </>
   );
 
   // Messages: the conversation with the client, on its own tab.
@@ -327,7 +333,7 @@ export default async function ClientDetail({
               </div>
             )}
             {g.list.length || g.approvals.length ? (
-              <div className="board" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
+              <div className="board client-task-list">
                 {g.approvals.map((c) => <ApprovalCard key={c.id} cal={c} clientName={client.name} timeZone={tz} showClient={false} canEdit={canEdit} />)}
                 {g.list.map((t) => (
                   <TaskCard key={t.id} task={t} clientName={client.name}
@@ -356,10 +362,10 @@ export default async function ClientDetail({
       </div>
       )}
 
-      {/* Project briefs and Calls side by side. */}
-      <div className="cgrid pairs">
+      {/* Two columns. On Portal, cards keep their own height; on Client details, side-by-side cards match. */}
+      <div className={`cgrid pairs ${view === "details" ? "details-grid" : "portal-grid"}`}>
       {show("tasks") && (
-      <div className="panel">
+      <div className="panel" style={pplace(5)}>
         <div>
           <p className="eyebrow">Internal · the client never sees this</p>
           <h2 style={{ marginTop: 4 }}>Project briefs</h2>
@@ -400,7 +406,7 @@ export default async function ClientDetail({
       )}
 
       {show("tasks") && (
-      <div className="panel">
+      <div className="panel" style={pplace(3)}>
         <h2>Calls</h2>
         {calls.length > 0 && (
           <ul className="list">
@@ -441,12 +447,9 @@ export default async function ClientDetail({
         )}
       </div>
       )}
-      </div>
 
-      {/* Side-by-side cards match heights. */}
-      <div className="cgrid pairs">
         {view === "details" && (
-          <div className="panel" style={place(2)}>
+          <div className="panel pin-last" style={place(2)}>
             <h2>Questionnaires</h2>
           <ul className="list">
               {formRows.map((r) => (
@@ -461,14 +464,14 @@ export default async function ClientDetail({
               ))}
               {!formRows.length && <li className="note">None sent yet.</li>}
             </ul>
-            {canEdit && (
+            {isAdmin && (
               <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
                 contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
             )}
           </div>
         )}
         {show("calendars") && (
-        <div className="panel">
+        <div className="panel" style={pplace(1)}>
           <h2>Content calendar</h2>
           <p className="note">
             Paste the Rella link when a month is ready. The client gets an email right away and has{" "}
@@ -494,7 +497,7 @@ export default async function ClientDetail({
         )}
 
         {show("files") && (
-        <div className="panel">
+        <div className="panel" style={pplace(2)}>
           <h2>Strategy &amp; reports</h2>
           <p className="note">PDFs show inside the client&apos;s portal. They can read them without downloading anything.</p>
           <ul className="list">
@@ -512,7 +515,7 @@ export default async function ClientDetail({
         )}
 
         {show("onboarding") && (
-        <div className="panel" style={place(1)}>
+        <div className="panel pin-last" style={place(1, false, 2)}>
           <h2>Onboarding</h2>
           {view && (() => {
             const live = ((steps.data ?? []) as Step[]).filter((x) => !removed.has(x.id));
@@ -531,13 +534,13 @@ export default async function ClientDetail({
                 <span className="r">
                   {removed.has(s.id) ? <span className="note">Removed for this client</span>
                     : done.has(s.id) ? <span className="pill ok">Done {short(done.get(s.id)!)}</span> : <span className="note">Not yet</span>}
-                  {canEdit && <form action={setStep}>
+                  {isAdmin && <form action={setStep}>
                     <input type="hidden" name="client" value={client.id} />
                     <input type="hidden" name="step" value={s.id} />
                     <input type="hidden" name="done" value={done.has(s.id) ? "0" : "1"} />
                     <button className="linkbtn note">{removed.has(s.id) ? "Put back" : done.has(s.id) ? "Undo" : "Mark done"}</button>
                   </form>}
-                  {canEdit && !done.has(s.id) && <form action={setStep}>
+                  {isAdmin && !done.has(s.id) && <form action={setStep}>
                     <input type="hidden" name="client" value={client.id} />
                     <input type="hidden" name="step" value={s.id} />
                     <input type="hidden" name="skip" value="1" />
@@ -547,8 +550,8 @@ export default async function ClientDetail({
               </li>
             ))}
           </ul>
-          {canEdit ? <ContractLinkForm clientId={client.id} url={client.dubsado_project_url} /> : null}
-          {canEdit && !client.archived_at && (
+          {isAdmin ? <ContractLinkForm clientId={client.id} url={client.dubsado_project_url} /> : null}
+          {isAdmin && !client.archived_at && (
             <StartProject clientId={client.id} templates={agency.project_tasks ?? {}} am={client.account_manager_id} me={userId}
               people={members.filter((m) => m.role === "admin" || m.user_id === client.account_manager_id || (teamRows.data ?? []).some((t) => t.user_id === m.user_id))} />
           )}
@@ -556,43 +559,45 @@ export default async function ClientDetail({
         )}
 
         {show("info") && (
-        <div className="panel" style={place(4)}>
+        <div className="panel" style={place(0, true)}>
           <h2>Links and accounts</h2>
-          <dl className="kv">
-            <dt>Google Drive</dt><dd style={{ display: "grid", gap: 6 }}>
+          <dl className="info-grid">
+            <div><dt>Business</dt><dd>{client.name}</dd></div>
+            <div><dt>Account manager</dt><dd>{manager.data?.display_name ?? "Unassigned"}</dd></div>
+            <div><dt>Services</dt><dd>{(client.services ?? []).length ? <span className="services">{(client.services as string[]).map((x) => <ServiceTag key={x} id={x} />)}</span> : <span className="note">None picked</span>}</dd></div>
+            <div><dt>Start date</dt><dd>{client.start_date ? new Date(`${client.start_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : <span className="note">Not set</span>}</dd></div>
+            <div><dt>Website</dt><dd>{client.website ? <a href={client.website} target="_blank" rel="noreferrer">{client.website.replace(/^https?:\/\//, "")}</a> : <span className="note">Not set</span>}</dd></div>
+            <div><dt>Portal people</dt><dd>{((people.data ?? []) as ClientUser[]).map((x) => `${x.display_name}${x.role === "owner" ? " (owner)" : ""}`).join(" · ") || <span className="note">None yet</span>}</dd></div>
+            <div><dt>Google Drive</dt><dd style={{ display: "grid", gap: 6 }}>
               {client.drive_folder_id ? <a href={driveFolderUrl(client.drive_folder_id)} target="_blank" rel="noreferrer">Open folder</a> : <span className="note">Not set</span>}
-              {canEdit && !client.archived_at && <DriveShareToggle clientId={client.id} shared={!!client.drive_shared} hasFolder={!!client.drive_folder_id} />}
-            </dd>
-            <dt>Slack channel</dt><dd>{client.slack_channel_id
+              {isAdmin && !client.archived_at && <DriveShareToggle clientId={client.id} shared={!!client.drive_shared} hasFolder={!!client.drive_folder_id} />}
+            </dd></div>
+            <div><dt>Slack channel</dt><dd>{client.slack_channel_id
               ? slackInfo ? <>#{slackInfo.name}{!slackInfo.isMember && <><br /><span className="note">The portal app isn&apos;t in this channel yet. Type /invite @Cali Ko Portal there.</span></>}</> : client.slack_channel_id
-              : <span className="note">Not set</span>}</dd>
-            <dt>Rella space</dt><dd>{client.rella_space_url ? <a href={client.rella_space_url} target="_blank" rel="noreferrer">Open</a> : <span className="note">Not set</span>}</dd>
-            <dt>Contract</dt><dd>{client.dubsado_project_url ? <a href={client.dubsado_project_url} target="_blank" rel="noreferrer">Open contract</a> : <span className="note">No link yet</span>}</dd>
-            <dt>Dubsado email</dt><dd>{client.dubsado_email ?? <span className="note">Not set</span>}</dd>
-            <dt>Website</dt><dd>{client.website ? <a href={client.website} target="_blank" rel="noreferrer">{client.website.replace(/^https?:\/\//, "")}</a> : <span className="note">Not set</span>}</dd>
-            <dt>Start date</dt><dd>{client.start_date ? new Date(`${client.start_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : <span className="note">Not set</span>}</dd>
-            <dt>Portal accounts</dt>
-            <dd>{((people.data ?? []) as ClientUser[]).map((p) => `${p.display_name}${p.role === "owner" ? " (owner)" : ""}`).join(" · ") || "None"}</dd>
+              : <span className="note">Not set</span>}</dd></div>
+            <div><dt>Rella space</dt><dd>{client.rella_space_url ? <a href={client.rella_space_url} target="_blank" rel="noreferrer">Open</a> : <span className="note">Not set</span>}</dd></div>
+            <div><dt>Contract</dt><dd>{client.dubsado_project_url ? <a href={client.dubsado_project_url} target="_blank" rel="noreferrer">Open contract</a> : <span className="note">No link yet</span>}</dd></div>
+            <div><dt>Dubsado email</dt><dd>{client.dubsado_email ?? <span className="note">Not set</span>}</dd></div>
           </dl>
         </div>
         )}
 
         {show("onboarding") && (
-        <div className="panel" style={place(3)}>
+        <div className="panel pin-last" style={place(3)}>
           <h2>People on their portal</h2>
-          {!(people.data ?? []).length && client.contact_email && canEdit && !client.archived_at && (
+          {!(people.data ?? []).length && client.contact_email && isAdmin && !client.archived_at && (
             <SendSavedInvite clientId={client.id} name={client.contact_name ?? client.contact_email} email={client.contact_email} />
           )}
           <ul className="list">
             {((people.data ?? []) as ClientUser[]).map((p) => (
               <li key={p.user_id}>
-                <span><b>{p.display_name}</b>{canEdit && <> <EditContactName clientId={client.id} userId={p.user_id} name={p.display_name} /></>}<br /><span className="note">{p.email} · {p.role === "owner" ? "Owner" : "Team member"}</span></span>
+                <span><b>{p.display_name}</b>{isAdmin && <> <EditContactName clientId={client.id} userId={p.user_id} name={p.display_name} /></>}<br /><span className="note">{p.email} · {p.role === "owner" ? "Owner" : "Team member"}</span></span>
                 <span className="r">
                   {(() => {
                     // Joined, or still invited (and how long ago, with the reminders sent).
                     const x = p as ClientUser & { joined_at?: string | null; created_at?: string; invite_reminders?: number; invite_expires_at?: string | null };
                     if (!("joined_at" in x)) return null;
-                    if (x.joined_at) return <><span className="pill ok">Joined {short(x.joined_at).split(",")[0]}</span>{canEdit && !client.archived_at && <SendLoginLinkButton clientId={client.id} userId={p.user_id} />}</>;
+                    if (x.joined_at) return <><span className="pill ok">Joined {short(x.joined_at).split(",")[0]}</span>{isAdmin && !client.archived_at && <SendLoginLinkButton clientId={client.id} userId={p.user_id} />}</>;
                     const days = x.created_at ? Math.floor((Date.now() - new Date(x.created_at).getTime()) / 86_400_000) : 0;
                     return (
                       <>
@@ -603,11 +608,11 @@ export default async function ClientDetail({
                             : ` · link works until ${new Date(x.invite_expires_at).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" })}`) : ""}
                           {x.invite_reminders ? " · reminded" : ""}
                         </span>
-                        {canEdit && !client.archived_at && <ResendInviteButton clientId={client.id} userId={p.user_id} />}
+                        {isAdmin && !client.archived_at && <ResendInviteButton clientId={client.id} userId={p.user_id} />}
                       </>
                     );
                   })()}
-                  {canEdit && (
+                  {isAdmin && (
                     <form action={removeClientContact}>
                       <input type="hidden" name="client" value={client.id} />
                       <input type="hidden" name="user" value={p.user_id} />
@@ -618,14 +623,14 @@ export default async function ClientDetail({
               </li>
             ))}
           </ul>
-          {canEdit ? <AddClientContact clientId={client.id} full={(people.data?.length ?? 0) >= 2} /> : (people.data?.length ?? 0) >= 2 && <p className="note">2 of 2 client seats used.</p>}
+          {isAdmin ? <AddClientContact clientId={client.id} full={(people.data?.length ?? 0) >= 2} /> : (people.data?.length ?? 0) >= 2 && <p className="note">2 of 2 client seats used.</p>}
         </div>
         )}
 
         {show("info") && (
         <div className="panel" style={place(6)}>
           <h2>Client logo</h2>
-          {canEdit ? (
+          {isAdmin ? (
             <ClientLogoForm agencyId={agency.id} clientId={client.id} logoUrl={logo} />
           ) : (
             <div className="logo-box">
@@ -637,7 +642,7 @@ export default async function ClientDetail({
         )}
 
         {show("calendars") && (
-        <div className="panel" id="shoots">
+        <div className="panel" id="shoots" style={pplace(4)}>
           <div className="sec-head">
             <h2>Content shoots</h2>
             {canEdit && !client.archived_at && <ShootEditor clientId={client.id} team={members} label="Schedule a shoot" />}
@@ -649,7 +654,7 @@ export default async function ClientDetail({
         </div>
         )}
 
-        {show("logins") && canEdit && (
+        {show("logins") && isAdmin && (
           <div className="panel" id="logins" style={place(5)}>
             <div className="sec-head">
               <h2>Logins</h2>
@@ -690,7 +695,7 @@ export default async function ClientDetail({
         )}
 
         {show("files") && (
-        <div className="panel">
+        <div className="panel" style={pplace(6)}>
           <h2>Files from the client</h2>
           <p className="note">
             {client.drive_folder_id
@@ -717,7 +722,7 @@ export default async function ClientDetail({
         )}
 
         {show("info") && (
-        <div className="panel" style={place(10, true)}>
+        <div className="panel" style={place(8)}>
           <h2>Team on this account</h2>
           <p className="note">Everyone listed here shows in the client&apos;s Members panel. Admins aren&apos;t shown to clients, and can open every account.</p>
           <ul className="list">
@@ -782,7 +787,7 @@ export default async function ClientDetail({
           </div>
         )}
         {show("info") && isAdmin && (
-        <div style={{ display: "grid", gap: 18, alignContent: "start", ...place(8) }}>
+        <div className="cgrid pairs" style={{ ...place(9, true) }}>
         {!client.archived_at && (
           <div className="panel">
             <h2>Archive client</h2>
