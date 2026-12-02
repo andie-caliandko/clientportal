@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
-import { pdfBrand } from "./pdfBrand";
+import { pdfBrand, titleCase } from "./pdfBrand";
 import { pdfSafe, wrap } from "./answersPdf";
 import { isScript, lines, usedFor, type ShootPlan } from "./shootPlan";
 
@@ -41,7 +41,7 @@ export async function shootPlanPdf(opts: {
     room(60);
     y -= 14;
     section++;
-    text(`${section}. ${t}`, serif, 17, accent, M, width, 5);
+    text(`${section}. ${titleCase(t)}`, serif, 17, accent, M, width, 5);
     page.drawLine({ start: { x: M, y: y - 1 }, end: { x: M + width, y: y - 1 }, thickness: 0.8, color: accent });
     y -= 10;
   };
@@ -119,7 +119,7 @@ export async function shootPlanPdf(opts: {
   // Title block
   text(opts.client.toUpperCase(), bold, 9, accent, M, width, 4, true);
   y -= 2;
-  text(opts.title, serif, 30, accent, M, width, 10, true);
+  text(titleCase(opts.title), serif, 30, accent, M, width, 10, true);
   text(`Shoot: ${opts.when} | Prepared by ${opts.agency}`, regular, 9.5, muted, M, width, 3, true);
   const onSet = [opts.crew?.length && `${opts.agency} team: ${opts.crew.join(", ")}`, opts.photographer && `Photographer: ${opts.photographer}`].filter(Boolean).join(" | ");
   if (onSet) text(onSet, regular, 9.5, muted, M, width, 3, true);

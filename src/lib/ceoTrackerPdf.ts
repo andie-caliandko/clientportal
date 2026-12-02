@@ -5,7 +5,7 @@ import {
   DEFAULT_LEAD_ROWS, FUNNEL_ROWS, MAGNET, fmtMoney, fmtNum, fmtPct, leadKey, monthName, yearSummary,
   type Daily, type MonthData, type MonthSummary,
 } from "./ceoTracker";
-import { pdfBrand, type PdfBrand } from "./pdfBrand";
+import { pdfBrand, titleCase, type PdfBrand } from "./pdfBrand";
 
 type Month = { month: string; data: MonthData; daily: Daily; s: MonthSummary };
 const RATING = { green: rgb(0.24, 0.6, 0.38), yellow: rgb(0.9, 0.68, 0.15), red: rgb(0.8, 0.27, 0.24) };
@@ -24,7 +24,7 @@ function writer(doc: PDFDocument, b: PdfBrand, size: [number, number]) {
   const para = (s: string, font: PDFFont, sz: number, x = M, width = w.width) => {
     for (const line of wrap(pdfSafe(s, font), font, sz, width)) { room(sz + 4); text(line, x, w.y - sz, font, sz); w.y -= sz + 4; }
   };
-  const heading = (s: string) => { room(40); w.y -= 10; text(s, M, w.y - 16, b.heading, 16); w.y -= 22; w.page.drawLine({ start: { x: M, y: w.y }, end: { x: W - M, y: w.y }, thickness: 0.5, color: b.line }); w.y -= 8; };
+  const heading = (s: string) => { room(40); w.y -= 10; text(titleCase(s), M, w.y - 16, b.heading, 16); w.y -= 22; w.page.drawLine({ start: { x: M, y: w.y }, end: { x: W - M, y: w.y }, thickness: 0.5, color: b.line }); w.y -= 8; };
   /** Label and value pairs in `cols` columns. */
   const pairs = (items: [string, string][], cols = 2) => {
     const colW = w.width / cols, sz = 9.5, rowH = 16;
@@ -139,7 +139,7 @@ function overviewPage(doc: PDFDocument, b: PdfBrand, agency: string, months: Mon
   text(agency.toUpperCase(), w.M, w.y - 9, b.label, 8.5);
   w.y -= 18;
   const span = months.length > 1 ? `${monthName(months[0].month, "short")} to ${monthName(months.at(-1)!.month, "short")}` : monthName(months[0].month);
-  text(`CEO tracker: ${span}`, w.M, w.y - 22, b.heading, 24);
+  text(titleCase(`CEO tracker: ${span}`), w.M, w.y - 22, b.heading, 24);
   w.y -= 36;
   const cols = months.map((m) => monthName(m.month, "short").split(" ")[0]);
   const row = (label: string, f: (m: Month) => string, total: string) => [label, ...months.map(f), total];

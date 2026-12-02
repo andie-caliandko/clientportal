@@ -1,6 +1,6 @@
 import { PDFDocument, type PDFFont } from "pdf-lib";
 import { pdfSafe, wrap } from "./answersPdf";
-import { pdfBrand } from "./pdfBrand";
+import { pdfBrand, titleCase } from "./pdfBrand";
 import { optionSummary, type Quote, type Rates } from "./pricing";
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 });
@@ -26,7 +26,7 @@ export async function quotePdf(opts: { agency: string; primary?: string; date: s
 
   draw(opts.agency.toUpperCase(), brand.label, 9);
   y -= 4;
-  draw(`Your investment${q.business || q.name ? `, ${q.business || q.name}` : ""}`, brand.heading, 28, 8);
+  draw(`${titleCase("Your investment")}${q.business || q.name ? `, ${q.business || q.name}` : ""}`, brand.heading, 28, 8);
   draw(opts.date, brand.body, 10);
   y -= 16;
 
@@ -34,7 +34,7 @@ export async function quotePdf(opts: { agency: string; primary?: string; date: s
     const s = optionSummary(o, opts.r);
     room(110);
     page.drawRectangle({ x: M, y: y - 52, width, height: 52, color: brand.tint });
-    page.drawText(pdfSafe(o.label, brand.heading), { x: M + 14, y: y - 34, size: 20, font: brand.heading, color: brand.ink });
+    page.drawText(pdfSafe(titleCase(o.label), brand.heading), { x: M + 14, y: y - 34, size: 20, font: brand.heading, color: brand.ink });
     const prices = [
       s.monthly.hours || s.monthly.cost ? `${money(s.monthly.price)} / month` : "",
       s.once.hours || s.once.cost ? `${money(s.once.price)} one time` : "",

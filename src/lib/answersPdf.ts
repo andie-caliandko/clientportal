@@ -1,5 +1,5 @@
 import { PDFDocument, type PDFFont } from "pdf-lib";
-import { pdfBrand } from "./pdfBrand";
+import { pdfBrand, titleCase } from "./pdfBrand";
 
 /** Keep only characters the font can draw (emoji and the like become "?"). */
 export function pdfSafe(text: string, font: PDFFont) {
@@ -39,7 +39,7 @@ export function wrap(text: string, font: PDFFont, size: number, width: number) {
 
 /** A client's questionnaire answers as a letter-size PDF. */
 export async function answersPdf(opts: { agency: string; client: string; date: string; primary?: string; title?: string; items: { position: number; prompt: string; answer: string }[] }) {
-  const title = (opts.title ?? "Onboarding questionnaire").toLowerCase();
+  const title = titleCase(opts.title ?? "Onboarding questionnaire");
   const doc = await PDFDocument.create();
   doc.setTitle(`${opts.client} ${title}`);
   doc.setAuthor(opts.agency);

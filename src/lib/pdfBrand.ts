@@ -6,6 +6,9 @@ import { rgb, type PDFDocument, type PDFFont, type RGB } from "pdf-lib";
 /** Our brand look for downloaded PDFs: Instrument Serif headings, Instrument Sans text, Poppins labels, all in the dark green. */
 export type PdfBrand = { heading: PDFFont; body: PDFFont; label: PDFFont; ink: RGB; tint: RGB; line: RGB };
 
+/** Headings in PDFs match the portal: the first letter of every word capitalized ("Daily Engagement"). */
+export const titleCase = (s: string) => s.replace(/(^|[\s(])(\p{Ll})/gu, (_, pre: string, ch: string) => pre + ch.toUpperCase());
+
 const dir = path.join(process.cwd(), "assets", "fonts");
 let files: Promise<Buffer[]> | null = null;
 
