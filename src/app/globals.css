@@ -1909,3 +1909,13 @@ main .tp-table select.sel { padding-right: 2em; font-weight: 400; color: var(--i
 .trk-two:has(> .trk-reflect) { align-items: stretch; }
 .trk-reflect { grid-template-rows: auto 1fr; align-content: stretch; }
 .trk-reflect textarea { height: 100%; min-height: 160px; resize: vertical; }
+
+/* Two-way switch, like This Month / By Day. */
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); gap: 2px; }
+.seg button { border: 0; background: transparent; padding: .35em .9em; border-radius: 999px; font-size: .82rem; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--head); box-shadow: var(--lift); }
+.seg button:focus-visible { outline: 2px solid var(--head); outline-offset: 1px; }
+/* A count you can type over. */
+.tp-count { width: 3.2ch; min-width: 3.2ch; field-sizing: content; text-align: center; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; font-weight: 600; font-size: .98rem; color: var(--head); font-variant-numeric: tabular-nums; padding: 2px 4px; }
+.tp-count:hover { border-color: var(--line); }
+.tp-count:focus { outline: none; border-color: var(--head); background: var(--surface); }

@@ -22,6 +22,24 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
   const [daily, setDailyState] = useState<Daily>(initialDaily);
   // The day being logged in Touch points: today in the current month, otherwise the month's last day.
   const [logDay, setLogDay] = useState(month === today.slice(0, 7) ? Number(today.slice(8)) : days);
+  const [tpMode, setTpMode] = useState<"month" | "day">("month");
+  // Month totals add to the logging day; taking some away comes off the most recent days first.
+  const homeDay = month === today.slice(0, 7) ? Number(today.slice(8)) : days;
+  const setMonthTotal = (key: string, target: number) => {
+    const row = daily[key] ?? {};
+    const total = Object.values(row).reduce((n, v) => n + (Number(v) || 0), 0);
+    let delta = target - total;
+    if (delta > 0) return void cell(homeDay, key, (row[homeDay] ?? 0) + delta);
+    const order = [homeDay, ...Array.from({ length: days }, (_, i) => days - i).filter((x) => x !== homeDay)];
+    for (const dd of order) {
+      if (delta >= 0) break;
+      const have = row[dd] ?? 0;
+      if (!have) continue;
+      const take = Math.min(have, -delta);
+      void cell(dd, key, have - take);
+      delta += take;
+    }
+  };
   const s = monthSummary(d, daily, income);
   const leadRows = d.leadRows ?? DEFAULT_LEAD_ROWS;
   const extra = d.extraIncome ?? [];
@@ -56,8 +74,10 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
       </section>
 
       <TouchPoints day={`${month}-${String(logDay).padStart(2, "0")}`}
-        values={Object.fromEntries([...leadRows.map(leadKey), ...FUNNEL_ROWS.map((r) => r.key)].map((k) => [k, daily[k]?.[logDay] ?? 0]))}
-        onSet={(key, value) => cell(logDay, key, value)}
+        mode={tpMode} onMode={setTpMode}
+        values={Object.fromEntries([...leadRows.map(leadKey), ...FUNNEL_ROWS.map((r) => r.key)].map((k) => [k,
+          tpMode === "month" ? Object.values(daily[k] ?? {}).reduce((n, v) => n + (Number(v) || 0), 0) : daily[k]?.[logDay] ?? 0]))}
+        onSet={(key, value) => (tpMode === "month" ? setMonthTotal(key, value) : cell(logDay, key, value))}
         onDay={{
           prev: logDay > 1 ? () => setLogDay(logDay - 1) : null,
           next: logDay < days ? () => setLogDay(logDay + 1) : null,
