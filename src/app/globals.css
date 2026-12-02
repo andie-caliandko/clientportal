@@ -1530,4 +1530,35 @@ a.shoot-ev { display: block; }
 .dash-sub { font-family: var(--label); font-weight: 500; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .stats > a.stat { transition: none; } .stats > a.stat:hover { transform: none; } }
 
-.dash-col { display: grid; gap: 18px; align-content: start; }
+
+/* Team dashboard: the goals box, in the brand's soft blue-green. */
+.dash-goals { position: relative; overflow: hidden; border-radius: 22px; padding: 24px 26px; display: grid; gap: 16px;
+  background: var(--sage); color: var(--primary);
+  box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--primary) 55%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--primary) 10%, transparent); }
+.dash-goals::after { content: ""; position: absolute; right: -70px; top: -90px; width: 260px; height: 260px; border-radius: 50%;
+  background: color-mix(in srgb, var(--khaki) 55%, transparent); pointer-events: none; }
+.dash-goals::before { content: ""; position: absolute; right: 120px; bottom: -80px; width: 140px; height: 140px; border-radius: 50%;
+  background: color-mix(in srgb, var(--cream) 45%, transparent); pointer-events: none; }
+.dash-goals > * { position: relative; z-index: 1; }
+.dash-goals .eyebrow { color: color-mix(in srgb, var(--primary) 75%, transparent); }
+.dash-goals h2 { font-size: 2.2rem; color: var(--primary); margin-top: 2px; }
+.dash-goals-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.dash-goals-count { display: inline-flex; align-items: center; gap: 14px; font-size: .95rem; }
+.dash-goals-count b { font-family: var(--serif); font-weight: 400; font-size: 1.8rem; }
+.dash-goal-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.dash-goal-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px;
+  background: var(--surface); box-shadow: 0 1px 2px color-mix(in srgb, var(--primary) 10%, transparent); }
+.dash-goal-check { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700;
+  border: 1.5px solid color-mix(in srgb, var(--primary) 35%, transparent); color: var(--surface); }
+.dash-goal-list li.done .dash-goal-check { background: var(--primary); border-color: var(--primary); }
+.dash-goal-text { display: grid; gap: 8px; }
+.dash-goal-text b { font-weight: 500; color: var(--ink); line-height: 1.35; }
+.dash-goal-bar { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, transparent); overflow: hidden; }
+.dash-goal-bar i { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
+.dash-goal-pct { font-size: .82rem; font-weight: 500; color: var(--primary); white-space: nowrap; }
+.dash-goals-empty { margin: 0; color: color-mix(in srgb, var(--primary) 85%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dash-goals { background: color-mix(in srgb, var(--sage) 22%, var(--surface)); color: var(--head); } }
+:root[data-theme="dark"] .dash-goals { background: color-mix(in srgb, var(--sage) 22%, var(--surface)); color: var(--head); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dash-goals :is(h2, .eyebrow, .dash-goal-pct, .dash-goals-empty) { color: var(--head); } :root:not([data-theme="light"]) .dash-goal-bar i, :root:not([data-theme="light"]) .dash-goal-list li.done .dash-goal-check { background: var(--head); border-color: var(--head); } }
+:root[data-theme="dark"] .dash-goals :is(h2, .eyebrow, .dash-goal-pct, .dash-goals-empty) { color: var(--head); }
+:root[data-theme="dark"] .dash-goal-bar i, :root[data-theme="dark"] .dash-goal-list li.done .dash-goal-check { background: var(--head); border-color: var(--head); }

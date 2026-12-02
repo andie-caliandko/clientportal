@@ -85,7 +85,6 @@ export default async function Dashboard() {
       </div>
 
       <div className="cgrid pairs">
-        <div className="dash-col">
         <div className="panel">
           <div className="sec-head"><h2>Your accounts</h2><Link className="note" href="/team/clients">All clients →</Link></div>
           {accounts.length ? (
@@ -103,20 +102,6 @@ export default async function Dashboard() {
               })}
             </ul>
           ) : <p className="note">You aren&apos;t the account manager on any clients yet.</p>}
-        </div>
-        <div className="panel">
-          <div className="sec-head"><h2>Your goals · {monthName}</h2><Link className="note" href="/team/goals">All goals →</Link></div>
-          {(goals ?? []).length ? (
-            <ul className="list">
-              {(goals ?? []).map((g) => (
-                <li key={g.id}>
-                  <span>{g.title}</span>
-                  <span className={`r pill ${g.done ? "ok" : "warn"}`}>{g.done ? "Done" : g.target ? `${g.progress} of ${g.target}` : `${Math.round(goalProgress(g) * 100)}%`}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="note"><Link href="/team/goals">Add your goals for {monthName}</Link>.</p>}
-        </div>
         </div>
 
         <div className="panel">
@@ -156,6 +141,37 @@ export default async function Dashboard() {
 
         </div>
       </div>
+
+      {/* Goals: their own bright box under the two columns. */}
+      <section className="dash-goals" aria-labelledby="h-goals">
+        <div className="dash-goals-head">
+          <div>
+            <p className="eyebrow">Your goals</p>
+            <h2 id="h-goals">{monthName}</h2>
+          </div>
+          <span className="dash-goals-count">
+            {(goals ?? []).length ? <><b>{(goals ?? []).filter((g) => g.done).length}</b> of {(goals ?? []).length} done</> : null}
+            <Link className="btn sm line" href="/team/goals">{(goals ?? []).length ? "All goals" : "Add your goals"}</Link>
+          </span>
+        </div>
+        {(goals ?? []).length ? (
+          <ul className="dash-goal-list">
+            {(goals ?? []).map((g) => {
+              const pct = Math.round(goalProgress(g) * 100);
+              return (
+                <li key={g.id} className={g.done ? "done" : ""}>
+                  <span className="dash-goal-check" aria-hidden="true">{g.done ? "✓" : ""}</span>
+                  <span className="dash-goal-text">
+                    <b>{g.title}</b>
+                    <span className="dash-goal-bar" role="img" aria-label={`${pct}% done`}><i style={{ width: `${pct}%` }} /></span>
+                  </span>
+                  <span className="dash-goal-pct">{g.done ? "Done" : g.target ? `${g.progress} of ${g.target}` : `${pct}%`}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="dash-goals-empty">No goals for {monthName} yet. Set two or three you want to hit this month.</p>}
+      </section>
     </section>
   );
 }
