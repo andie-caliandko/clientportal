@@ -93,27 +93,14 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   };
   const counts = (items: { due_at: string | null }[]) => Object.fromEntries(Object.keys(FILTERS).map((k) => [k, items.filter((t) => FILTERS[k].test(t as Task)).length]));
 
-  // A friendly hello, like clients get in their portal. Counts are for this person.
-  const mine = ((tasks ?? []) as Task[]).filter((t) => isFor(t, userId) && (!t.client_id || t.client_id in clientName));
-  const myToday = mine.filter(isToday).length;
-  const myLate = mine.filter(overdue).length;
-  const hour = +new Intl.DateTimeFormat("en-US", { timeZone: agency.timezone, hour: "numeric", hourCycle: "h23" }).format(new Date());
-  const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const summary = [
-    myToday ? `${myToday} task${myToday === 1 ? "" : "s"} due today` : null,
-    myLate ? `${myLate} overdue` : null,
-    openApprovals ? `${openApprovals} content approval${openApprovals === 1 ? "" : "s"} waiting on clients` : null,
-  ].filter(Boolean);
 
   return (
     <section style={{ display: "grid", gap: 22 }}>
-      <div className="hello">
-        <p className="eyebrow">{agency.brand.shortName ?? agency.name} · Week {currentWeek}</p>
-        <h1>{hello}, <em>{member.display_name.split(" ")[0]}.</em></h1>
-        <p>{summary.length ? `You have ${summary.join(", ")}.` : "You're all caught up. Nice work."}</p>
-      </div>
       <div className="top">
-        <h2 style={{ fontSize: "2rem" }}>Tasks</h2>
+        <div>
+          <p className="eyebrow">{agency.brand.shortName ?? agency.name} · Week {currentWeek}</p>
+          <h1 style={{ marginTop: 6 }}>Tasks</h1>
+        </div>
         <div className="row" style={{ alignItems: "center", gap: 12 }}>
         {member.role === "admin" && (
           <WhoSelect value={who} options={[{ value: "all", label: "Everyone" }, { value: "me", label: "Me" }, ...(members ?? []).filter((m) => m.user_id !== userId).map((m) => ({ value: m.user_id, label: m.display_name }))]} />
