@@ -66,7 +66,8 @@ export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog:
     if (isPicked(o)) {
       drop([o.id]);
     } else {
-      if (one) drop(next.filter((p) => p.group === group).map((p) => p.offerId ?? ""));
+      // Extra hours (sold by the hour) sit beside the pick-one choices without replacing them.
+      if (one && o.unit !== "hour") drop(next.filter((p) => p.group === group && p.unit !== "hour").map((p) => p.offerId ?? ""));
       next = [...next, makePick(o, group === "package" ? o : pkg)];
       // Options that come with this one, like the Collective's first month.
       for (const r of o.requires ?? []) {
@@ -87,7 +88,18 @@ export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog:
     }
     setPicks(next);
   };
-  const byGroup = useMemo(() => GROUPS.map((g) => ({ ...g, items: menu.filter((o) => groupOf(o) === g.id) })), [menu]);
+  // Options that come automatically with another (like the Collective's first month) aren't on the menu by themselves.
+  const byGroup = useMemo(() => {
+    const auto = new Set(menu.flatMap((o) => o.requires ?? []));
+    return GROUPS.map((g) => ({ ...g, items: menu.filter((o) => groupOf(o) === g.id && !auto.has(o.id)) }));
+  }, [menu]);
+  /** Set the hours on an hourly option: 0 takes it off the quote. */
+  const setHours = (o: Offer, hours: number) => {
+    const have = picks.find((p) => p.offerId === o.id);
+    if (hours <= 0) return setPicks(picks.filter((p) => p.offerId !== o.id));
+    if (have) return setPicks(picks.map((p) => (p.offerId === o.id ? { ...p, qty: hours } : p)));
+    setPicks([...picks, { ...makePick(o, pkg), qty: hours }]);
+  };
 
   const save = (then?: (id: string) => void) => start(async () => {
     const name = q.name.trim() || q.business?.trim() || forPortal?.name || q.contact?.trim() || "New quote";
@@ -109,7 +121,7 @@ export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog:
         </div>
         {byGroup.map((g) => (
           <section key={g.id} className="qb-group" aria-labelledby={`qb-${g.id}`}>
-            <h2 id={`qb-${g.id}`}>{g.label}<span className="note">{g.pick === "one" ? "Pick one" : "Add any"}</span></h2>
+            <h2 id={`qb-${g.id}`}>{g.label}<span className="note">{g.pick === "one" ? (g.items.some((o) => o.unit === "hour") ? "Pick one, then add extra hours" : "Pick one") : g.items.every((o) => o.unit === "hour") ? "Add hours" : "Add any"}</span></h2>
             {g.items.length ? (
               <div className="qb-cards">
                 {g.items.map((o) => {
@@ -130,6 +142,17 @@ export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog:
                           })()}
                         </span>
                       </button>
+                      {o.unit === "hour" && (() => {
+                        const hrs = picks.find((p) => p.offerId === o.id)?.qty ?? 0;
+                        return (
+                          <span className="qb-card-hours">
+                            <button type="button" aria-label={`One less hour of ${displayName(o.name)}`} disabled={!hrs} onClick={() => setHours(o, hrs - 1)}>−</button>
+                            <b aria-live="polite">{hrs} hr{hrs === 1 ? "" : "s"}</b>
+                            <button type="button" aria-label={`One more hour of ${displayName(o.name)}`} onClick={() => setHours(o, hrs + 1)}>+</button>
+                            {hrs > 0 && <small>{money(hrs * (o.price ?? 0))}</small>}
+                          </span>
+                        );
+                      })()}
                       {o.items.length > 0 && (
                         <button type="button" className="qb-more" aria-expanded={open === o.id} onClick={() => setOpen(open === o.id ? null : o.id)}>
                           {open === o.id ? "Hide" : "What's included"}

@@ -2050,3 +2050,12 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .qb-qty button { width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--head); cursor: pointer; line-height: 1; padding: 0; }
 .qb-qty button:disabled { opacity: .4; cursor: default; }
 .qb-qty b { font-weight: 600; color: var(--head); }
+/* Cards size to their own content, so opening one card's list doesn't stretch its neighbours. */
+.qb-cards { align-items: start; }
+.qb-card { align-content: start; }
+.qb-card-hours { display: inline-flex; align-items: center; gap: 8px; margin: 0 12px 8px 40px; font-size: .82rem; color: var(--ink-2); }
+.qb-card-hours button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--head); cursor: pointer; padding: 0; line-height: 1; font-size: .95rem; }
+.qb-card-hours button:hover:not(:disabled) { background: var(--soft); }
+.qb-card-hours button:disabled { opacity: .4; cursor: default; }
+.qb-card-hours b { min-width: 3.4ch; text-align: center; color: var(--head); font-weight: 600; }
+.qb-card-hours small { margin-left: 2px; }
