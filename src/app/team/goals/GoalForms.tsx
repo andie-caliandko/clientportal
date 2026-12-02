@@ -66,3 +66,28 @@ export function GoalCheck({ id, done, title }: { id: string; done: boolean; titl
       onChange={(e) => { setChecked(e.target.checked); startTransition(() => setGoalDone(id, e.target.checked)); }} />
   );
 }
+
+/**
+ * A goal on the Dashboard: tap the circle to tick it done, or tap the goal to open it
+ * and update progress (or change anything else).
+ */
+export function GoalTile({ goal, start }: { goal: Goal; start: string }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(goal.done);
+  const [, startTransition] = useTransition();
+  const pct = goal.done || done ? 100 : goal.target ? Math.max(0, Math.min(100, Math.round((goal.progress / goal.target) * 100))) : 0;
+  return (
+    <li className={done ? "done" : ""}>
+      <button type="button" className="dash-goal-check" aria-pressed={done} aria-label={`${goal.title} ${done ? "done" : "not done"}`}
+        onClick={() => { const next = !done; setDone(next); startTransition(() => setGoalDone(goal.id, next)); }}>{done ? "✓" : ""}</button>
+      <button type="button" className="dash-goal-open" onClick={() => setOpen(true)} title="Open to update progress">
+        <span className="dash-goal-text">
+          <b>{goal.title}</b>
+          <span className="dash-goal-bar" role="img" aria-label={`${pct}% done`}><i style={{ width: `${pct}%` }} /></span>
+        </span>
+        <span className="dash-goal-pct">{done ? "Done" : goal.target ? `${goal.progress} of ${goal.target}` : `${pct}%`}</span>
+      </button>
+      {open && <Modal title="Goal" onClose={() => setOpen(false)}><GoalForm goal={{ ...goal, done }} period="month" start={start} onDone={() => setOpen(false)} /></Modal>}
+    </li>
+  );
+}

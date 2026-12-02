@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { RatingPill } from "../clients/[id]/HealthTab";
-import { goalProgress, periodStart } from "@/lib/goals";
+import { periodStart } from "@/lib/goals";
+import { GoalTile } from "../goals/GoalForms";
 import { getDueDates, googleStatus, isPersonalCalendar } from "@/lib/google";
 import { loadHealth } from "@/lib/healthData";
 import { describeDueDates } from "@/lib/rhythm";
@@ -32,7 +33,7 @@ export default async function Dashboard() {
     supabase.from("content_calendars").select("client_id, month, status, due_at").gte("month", `${month}-01`).order("month"),
     supabase.from("content_shoots").select("id, client_id, shoot_date, start_time, location, clients!inner(name, account_manager_id, archived_at)")
       .eq("status", "scheduled").gte("shoot_date", today).lte("shoot_date", inDays(7)).is("clients.archived_at", null).order("shoot_date"),
-    supabase.from("team_goals").select("id, title, target, progress, done").eq("agency_id", agency.id).eq("user_id", userId).eq("period", "month").eq("period_start", periodStart(today, "month")).order("created_at"),
+    supabase.from("team_goals").select("id, title, target, progress, done, note").eq("agency_id", agency.id).eq("user_id", userId).eq("period", "month").eq("period_start", periodStart(today, "month")).order("created_at"),
     googleStatus(agency.id),
   ]);
   const accounts = clientRows ?? [];
@@ -99,25 +100,13 @@ export default async function Dashboard() {
         </div>
         {(goals ?? []).length ? (
           <ul className="dash-goal-list">
-            {(goals ?? []).map((g) => {
-              const pct = Math.round(goalProgress(g) * 100);
-              return (
-                <li key={g.id} className={g.done ? "done" : ""}>
-                  <span className="dash-goal-check" aria-hidden="true">{g.done ? "✓" : ""}</span>
-                  <span className="dash-goal-text">
-                    <b>{g.title}</b>
-                    <span className="dash-goal-bar" role="img" aria-label={`${pct}% done`}><i style={{ width: `${pct}%` }} /></span>
-                  </span>
-                  <span className="dash-goal-pct">{g.done ? "Done" : g.target ? `${g.progress} of ${g.target}` : `${pct}%`}</span>
-                </li>
-              );
-            })}
+            {(goals ?? []).map((g) => <GoalTile key={g.id} goal={{ ...g, note: g.note ?? null }} start={periodStart(today, "month")} />)}
           </ul>
         ) : <p className="dash-goals-empty">No goals for {monthName} yet. Set two or three you want to hit this month.</p>}
       </section>
 
       <div className="cgrid pairs">
-        <div className="panel">
+        <div className="panel dash-accounts">
           <div className="sec-head"><h2>Your accounts</h2><Link className="note" href="/team/clients">All clients →</Link></div>
           {accounts.length ? (
             <ul className="list">

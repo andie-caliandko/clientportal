@@ -1939,3 +1939,27 @@ main .tp-table select.sel { padding-right: 2em; font-weight: 400; color: var(--i
 .dash-due h2 { color: var(--primary); }
 .dash-due .list li { border-color: color-mix(in srgb, var(--primary) 14%, transparent); }
 .dash-due .note { color: color-mix(in srgb, var(--primary) 75%, var(--ink-2)); }
+
+/* Dashboard goals: slim tiles; the circle ticks done, the rest opens the goal. */
+.dash-goals { padding: 18px 20px; gap: 12px; border-radius: 18px; }
+.dash-goals h2 { font-size: 1.6rem; }
+.dash-goals-count b { font-size: 1.35rem; }
+.dash-goal-list { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.dash-goal-list li { padding: 0 0 0 12px; gap: 10px; border-radius: 12px; grid-template-columns: auto minmax(0, 1fr); box-shadow: var(--lift); }
+button.dash-goal-check { width: 20px; height: 20px; padding: 0; cursor: pointer; font-size: .68rem; color: var(--bg); background: transparent; border: 1.5px solid color-mix(in srgb, var(--primary) 45%, transparent); transition: background .15s, border-color .15s; }
+button.dash-goal-check:hover { border-color: var(--primary); background: color-mix(in srgb, var(--sage) 60%, transparent); }
+.dash-goal-open { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px 10px 0; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 0 12px 12px 0; min-width: 0; }
+.dash-goal-open:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.dash-goal-list li:hover { box-shadow: var(--lift-hover); }
+.dash-goal-text { gap: 6px; }
+.dash-goal-text b { font-size: .9rem; }
+.dash-goal-bar { height: 4px; }
+.dash-goal-pct { font-size: .76rem; }
+.dash-goals-empty { font-size: .92rem; }
+
+/* Your accounts: tighter rows. The right column grows its due-dates box so both sides end together. */
+.dash-accounts .list li { padding-block: 8px; }
+.dash-accounts .list li .note { font-size: .82rem; }
+.cgrid.pairs > .dash-right { display: flex; flex-direction: column; }
+.cgrid.pairs > .dash-right > .panel:first-child { flex: none; }
+.cgrid.pairs > .dash-right > .dash-due { flex: 1; }
