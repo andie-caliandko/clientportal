@@ -66,11 +66,7 @@ export function TeamPay({ month, initial, revenue, members, managed, today, onCh
                 <tr key={t.id}>
                   <td><div className="tp-name">
                     <Text label="Name" value={t.label} onSave={(label) => edit(t.id, { label })} />
-                    <select className="sel tp-link" aria-label={`${t.label || "Team member"} in the portal`} value={t.memberId ?? ""}
-                      onChange={(e) => edit(t.id, { memberId: e.target.value || null })}>
-                      <option value="">Not linked to a teammate</option>
-                      {members.map((m) => <option key={m.user_id} value={m.user_id}>Linked: {m.display_name}</option>)}
-                    </select>
+                    {t.memberId && <span className="tp-linked" title="Linked to their portal login">Linked</span>}
                   </div></td>
                   <td><Text label={`${t.label} position`} value={t.position} placeholder="Account manager" onSave={(position) => edit(t.id, { position })} /></td>
                   <td>
@@ -94,8 +90,8 @@ export function TeamPay({ month, initial, revenue, members, managed, today, onCh
                   <td className="kn">{pct(monthlyCost(t))}</td>
                   <td className="team-edit">
                     <span className="row" style={{ flexWrap: "nowrap", alignItems: "center", gap: 6 }}>
-                      <button type="button" className="btn sm line" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}>
-                        Notes{t.notes?.length ? ` (${t.notes.length})` : ""}
+                      <button type="button" className="tp-more" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}>
+                        {open === t.id ? "Close" : `Details${t.notes?.length ? ` · ${t.notes.length}` : ""}`}
                       </button>
                       <button type="button" className="trk-x" aria-label={`Remove ${t.label}`} onClick={() => confirm(`Remove ${t.label || "this team member"} from team pay?`) && persist(team.filter((x) => x.id !== t.id))}>×</button>
                     </span>
@@ -104,6 +100,15 @@ export function TeamPay({ month, initial, revenue, members, managed, today, onCh
                 open === t.id && (
                   <tr key={`${t.id}-notes`} className="tp-notes-row">
                     <td colSpan={8}>
+                      <div className="tp-detail-row">
+                        <label htmlFor={`tp-link-${t.id}`} className="note">Their portal login</label>
+                        <select className="sel tp-link" id={`tp-link-${t.id}`} value={t.memberId ?? ""}
+                          onChange={(e) => edit(t.id, { memberId: e.target.value || null })}>
+                          <option value="">Not linked to a teammate</option>
+                          {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
+                        </select>
+                        <span className="note">Linking counts the accounts they manage, for per-account pay.</span>
+                      </div>
                       <form className="row tp-add-note" action={(f) => addNote(t.id, String(f.get("note") ?? ""))}>
                         <label className="sr-only" htmlFor={`tp-note-${t.id}`}>Add a note for {t.label}</label>
                         <input className="input" id={`tp-note-${t.id}`} name="note" placeholder="Took over Syli from Doni, so +1 account" />

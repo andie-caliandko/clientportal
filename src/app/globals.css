@@ -1793,13 +1793,13 @@ select.sel, main select.sel, main:has(.lyt-new) select.sel {
   padding-right: 2.3em; cursor: pointer; text-overflow: ellipsis;
 }
 /* Toolbar pickers (not inside a form field), like "Show tasks for": compact and rounded. */
-main select.sel:not(.field select):not(.tdet select), main:has(.lyt-new) select.sel:not(.field select):not(.tdet select) {
+main select.sel:not(.field select):not(.tdet select):not(.tp-table select), main:has(.lyt-new) select.sel:not(.field select):not(.tdet select):not(.tp-table select) {
   font-size: .9rem; font-weight: 500; color: var(--head); padding: .5em 2.3em .5em 1em; border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); background-color: var(--surface);
   box-shadow: 0 1px 2px rgb(30 35 30 / .05), 0 2px 8px rgb(30 35 30 / .04); transition: border-color .15s, box-shadow .15s;
 }
-main select.sel:not(.field select):not(.tdet select):hover { border-color: color-mix(in srgb, var(--head) 30%, var(--line)); box-shadow: 0 2px 4px rgb(30 35 30 / .07), 0 6px 16px rgb(30 35 30 / .06); }
-main select.sel:not(.field select):not(.tdet select):focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sage) 70%, transparent); }
+main select.sel:not(.field select):not(.tdet select):not(.tp-table select):hover { border-color: color-mix(in srgb, var(--head) 30%, var(--line)); box-shadow: 0 2px 4px rgb(30 35 30 / .07), 0 6px 16px rgb(30 35 30 / .06); }
+main select.sel:not(.field select):not(.tdet select):not(.tp-table select):focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sage) 70%, transparent); }
 /* In the task pop-up: no chevron until you hover, so the rows read like text. */
 .tdet select.tdet-plain { background-image: none; padding-right: .6em; }
 .tdet select.tdet-plain:hover, .tdet select.tdet-plain:focus { background-image: var(--chevron); padding-right: 2.3em; }
@@ -1878,3 +1878,28 @@ main select.sel:not(.field select):not(.tdet select):focus-visible { outline: no
 .pay-list .pay-amt-v { font-variant-numeric: tabular-nums; text-align: right; }
 .pay-list li:not(.is-paid) .pay-month { font-weight: 500; color: var(--ink-2); }
 @media (max-width: 560px) { .pay-list li { grid-template-columns: 1fr auto; } .pay-list .pay-on, .pay-list .pay-src { grid-column: 1; font-size: .8rem; } .pay-list .pay-amt-v { text-align: left; } }
+
+/* Team pay: slim rows, fields that read as text until you hover. */
+.tp-table { font-size: .9rem; }
+.tp-table th { font-size: .66rem; letter-spacing: .08em; padding-block: 8px; }
+.tp-table td { vertical-align: middle; padding-block: 6px; }
+.tp-table .input, .tp-table .sel, main:has(.lyt-new) .tp-table .input, main:has(.lyt-new) .tp-table .sel {
+  border: 1px solid transparent; background-color: transparent; box-shadow: none; padding: .35em .5em; font-size: .9rem; border-radius: 8px;
+}
+.tp-table .input:hover, .tp-table .sel:hover { border-color: var(--line); background-color: var(--surface); }
+.tp-table .input:focus, .tp-table .sel:focus { border-color: var(--head); background-color: var(--surface); outline: none; }
+main .tp-table select.sel { padding-right: 2em; font-weight: 400; color: var(--ink); }
+.tp-name { display: flex; align-items: center; gap: 6px; min-width: 130px; }
+.tp-name .input { font-weight: 600; color: var(--head); }
+.tp-linked { font-size: .66rem; padding: .1em .5em; border-radius: 999px; background: var(--soft); color: var(--head); white-space: nowrap; }
+.tp-table .trk-num .input { width: 76px; }
+.tp-more { border: 0; background: transparent; color: var(--ink-2); font-size: .8rem; padding: .3em .6em; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.tp-more:hover, .tp-more[aria-expanded="true"] { background: var(--soft); color: var(--head); }
+.tp-detail-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.tp-detail-row .sel { width: auto !important; border-color: var(--line) !important; background-color: var(--surface) !important; }
+.tp-notes-row td { background: var(--surface-2); border-radius: 10px; }
+.trk-one { display: grid; }
+.trk-one .trk-payme { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.4fr); gap: 4px 28px; align-items: start; }
+.trk-one .trk-payme > .eyebrow, .trk-one .trk-payme > .trk-big, .trk-one .trk-payme > .note { grid-column: 1; }
+.trk-one .trk-payme > .trk-dl { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+@media (max-width: 700px) { .trk-one .trk-payme { grid-template-columns: 1fr; } .trk-one .trk-payme > .trk-dl { grid-column: 1; grid-row: auto; } }

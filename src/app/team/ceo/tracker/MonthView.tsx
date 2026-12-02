@@ -68,8 +68,9 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
         onRemoveChannel={(v) => save({ leadRows: leadRows.filter((x) => x !== v) })} />
 
       {moneyIn}
-      <section className="trk-two" aria-label="Other income and what you can pay yourself">
-        <div className="panel" aria-labelledby="h-other-income">
+      {/* Everything comes in through clients now; Other income only shows for months that already have some. */}
+      <section className={extra.length ? "trk-two" : "trk-one"} aria-label="What you can pay yourself">
+        {extra.length > 0 && <div className="panel" aria-labelledby="h-other-income">
           <div className="trk-head">
             <h2 id="h-other-income">Other income</h2>
             <p className="note">Anything that came in this month outside a client&apos;s fee above, like a one-time project or add-on.</p>
@@ -79,7 +80,7 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
           </ul>
           <AddRow placeholder="Add a payment" onAdd={(v) => save({ extraIncome: [...extra, { id: newId(), label: v, amount: 0 }] })} />
           <p className="trk-total"><span>Total income this month</span><b>{fmtMoney(s.incomeTotal)}</b></p>
-        </div>
+        </div>}
         <div className="panel trk-payme">
           <p className="eyebrow">What you can pay yourself</p>
           <p className="trk-big">{fmtMoney(s.takeHome)}</p>
