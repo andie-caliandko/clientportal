@@ -1932,3 +1932,10 @@ main .tp-table select.sel { padding-right: 2em; font-weight: 400; color: var(--i
 /* Dashboard tasks: check them off right from the list. */
 .dash-task-main { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .dash-task-main .t-check { flex: none; }
+
+/* Dashboard: This Week, then the C&K due dates in their own sage box underneath. */
+.dash-right { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.panel.dash-due { background: color-mix(in srgb, var(--sage) 55%, var(--surface)); }
+.dash-due h2 { color: var(--primary); }
+.dash-due .list li { border-color: color-mix(in srgb, var(--primary) 14%, transparent); }
+.dash-due .note { color: color-mix(in srgb, var(--primary) 75%, var(--ink-2)); }

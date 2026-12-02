@@ -136,6 +136,7 @@ export default async function Dashboard() {
           ) : <p className="note">You aren&apos;t the account manager on any clients yet.</p>}
         </div>
 
+        <div className="dash-right">
         <div className="panel">
           <div className="sec-head"><h2>This week</h2><Link className="note" href={tasksLink("week")}>All tasks →</Link></div>
           {thisWeek.length || myShoots.length ? (
@@ -158,10 +159,10 @@ export default async function Dashboard() {
             </ul>
           ) : <p className="note">Nothing else due in the next 7 days.</p>}
 
+        </div>
           {google.calendarId && (
-            <>
-              <hr className="dash-divider" />
-              <h3 className="dash-sub">Coming up · {google.calendarName ?? "due dates"}</h3>
+            <section className="panel dash-due" aria-labelledby="h-due">
+              <div className="sec-head"><h2 id="h-due">C&amp;K Due Dates</h2><span className="note">Next three weeks</span></div>
               {dueDates.length ? (
                 <ul className="list">
                   {dueDates.map((d) => (
@@ -172,9 +173,8 @@ export default async function Dashboard() {
                   ))}
                 </ul>
               ) : <p className="note">Nothing due in the next three weeks.</p>}
-            </>
+            </section>
           )}
-
         </div>
       </div>
 
