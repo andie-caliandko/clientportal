@@ -163,13 +163,46 @@ export default async function ClientDetail({
   );
   // Account health is for social clients only. It appears as soon as Social media is one of their services.
   const social = isSocial(client.services);
-  const tab = sp.tab === "health" && social ? "health" : "portal";
-  const tabs = social ? (
+  const tab = sp.tab === "health" && social ? "health" : sp.tab === "messages" ? "messages" : "portal";
+  const tabs = (
     <div className="tabs" role="tablist" aria-label="Client sections">
       <Link href={`/team/clients/${client.id}`} role="tab" aria-selected={tab === "portal"}>Portal</Link>
-      <Link href={`/team/clients/${client.id}?tab=health`} role="tab" aria-selected={tab === "health"}>Account health · internal</Link>
+      {social && <Link href={`/team/clients/${client.id}?tab=health`} role="tab" aria-selected={tab === "health"}>Account health · internal</Link>}
+      <Link href={`/team/clients/${client.id}?tab=messages`} role="tab" aria-selected={tab === "messages"}>Messages</Link>
     </div>
-  ) : null;
+  );
+
+  // Messages: the conversation with the client, on its own tab.
+  if (tab === "messages") {
+    return (
+      <section style={{ display: "grid", gap: 18 }}>
+        <Link href="/team/clients" className="note">← All clients</Link>
+        <div className="top">
+          <div>
+            <p className="eyebrow">Account manager: {manager.data?.display_name ?? "Unassigned"}</p>
+            <h1 style={{ marginTop: 6 }}>{client.name}</h1>
+          </div>
+          {headActions}
+        </div>
+        {tabs}
+      <div className="panel">
+        <h2>Messages</h2>
+        <p className="note">These also appear in the client&apos;s Slack channel. Replies in Slack show up in their portal automatically.</p>
+        <ScrollToLatest className="thread" style={{ maxHeight: 620 }} latest={messages.data?.[0]?.id}>
+          {[...((messages.data ?? []) as Message[])].reverse().map((m) => (
+            <div key={m.id} className={`msg ${m.author_kind === "team" ? "me" : ""}`}>
+              <Avatar name={m.author_name} path={photoOf(m)} />
+              <div className="bubble"><small>{m.author_name} · {short(m.created_at)}</small>{m.body}<MessageFiles files={m.attachments} urls={messageFileUrls} /></div>
+            </div>
+          ))}
+        </ScrollToLatest>
+        {canEdit && (
+          <MessageComposer folder={`${agency.id}/${client.id}/messages`} placeholder={`Reply to ${client.name}…`} send={replyAsTeam} hidden={{ client: client.id }} />
+        )}
+      </div>
+      </section>
+    );
+  }
 
   if (tab === "health") {
     const [{ byClient, health, performance, relationship }, { data: noteRows }] = await Promise.all([
@@ -704,21 +737,6 @@ export default async function ClientDetail({
         )}
       </div>
 
-      <div className="panel">
-        <h2>Messages</h2>
-        <p className="note">These also appear in the client&apos;s Slack channel. Replies in Slack show up in their portal automatically.</p>
-        <ScrollToLatest className="thread" style={{ maxHeight: 460 }} latest={messages.data?.[0]?.id}>
-          {[...((messages.data ?? []) as Message[])].reverse().map((m) => (
-            <div key={m.id} className={`msg ${m.author_kind === "team" ? "me" : ""}`}>
-              <Avatar name={m.author_name} path={photoOf(m)} />
-              <div className="bubble"><small>{m.author_name} · {short(m.created_at)}</small>{m.body}<MessageFiles files={m.attachments} urls={messageFileUrls} /></div>
-            </div>
-          ))}
-        </ScrollToLatest>
-        {canEdit && (
-          <MessageComposer folder={`${agency.id}/${client.id}/messages`} placeholder={`Reply to ${client.name}…`} send={replyAsTeam} hidden={{ client: client.id }} />
-        )}
-      </div>
     </section>
   );
 }
