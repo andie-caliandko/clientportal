@@ -176,7 +176,7 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
             </table>
           </div>
         </div>
-        <div className="panel">
+        <div className="panel trk-reflect">
           <h2>Personal reflections</h2>
           <Text area label="Personal reflections" value={d.reflection} onSave={(v) => save({ reflection: v })} placeholder="How did this month feel? What got in the way, and what went well?" />
         </div>

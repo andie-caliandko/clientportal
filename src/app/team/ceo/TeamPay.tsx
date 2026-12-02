@@ -46,6 +46,11 @@ export function TeamPay({ month, initial, revenue, members, managed, today, onCh
   };
   const total = team.reduce((n, t) => n + monthlyCost(t), 0);
   const pct = (n: number) => (revenue ? `${Math.round((n / revenue) * 100)}%` : "—");
+  // Who they are in the portal: the linked login, or a teammate with the same first name.
+  const first = (n: string) => n.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  const memberOf = (t: TeamLine) => t.memberId ?? members.find((m) => first(m.display_name) === first(t.label))?.user_id ?? null;
+  // Positions to pick from: the ones already in use, plus the usual roles.
+  const positions = [...new Set(["Account manager", "Content creator", "Operations", "Contractor", ...team.map((t) => t.position?.trim()).filter((p): p is string => !!p)])];
   const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 
   return (
@@ -61,14 +66,26 @@ export function TeamPay({ month, initial, revenue, members, managed, today, onCh
           <tbody>
             {team.map((t) => {
               const paidBy = t.paidBy ?? "salary";
-              const count = t.memberId ? managed[t.memberId] : undefined;
+              const who = memberOf(t);
+              const count = who ? managed[who] : undefined;
               return [
                 <tr key={t.id}>
                   <td><div className="tp-name">
                     <Text label="Name" value={t.label} onSave={(label) => edit(t.id, { label })} />
                     {t.memberId && <span className="tp-linked" title="Linked to their portal login">Linked</span>}
                   </div></td>
-                  <td><Text label={`${t.label} position`} value={t.position} placeholder="Account manager" onSave={(position) => edit(t.id, { position })} /></td>
+                  <td>
+                    <select className="sel" aria-label={`${t.label} position`} value={t.position ?? ""}
+                      onChange={(e) => {
+                        if (e.target.value !== "__new") return edit(t.id, { position: e.target.value });
+                        const v = prompt("New position")?.trim();
+                        if (v) edit(t.id, { position: v });
+                      }}>
+                      <option value="">Pick a position</option>
+                      {positions.map((p) => <option key={p} value={p}>{p}</option>)}
+                      <option value="__new">+ New position…</option>
+                    </select>
+                  </td>
                   <td>
                     <select className="sel" aria-label={`How ${t.label} is paid`} value={paidBy}
                       onChange={(e) => edit(t.id, { paidBy: e.target.value as PaidBy, rate: t.rate ?? t.amount, units: e.target.value === "account" && t.units === undefined && count !== undefined ? count : t.units })}>
@@ -77,7 +94,12 @@ export function TeamPay({ month, initial, revenue, members, managed, today, onCh
                   </td>
                   <td className="kn"><Num kind="money" label={`${t.label} pay`} value={t.rate ?? t.amount} onSave={(n) => edit(t.id, { paidBy, rate: n ?? 0 })} /></td>
                   <td className="kn">
-                    {paidBy === "salary" ? <span className="note">—</span> : (
+                    {paidBy === "salary" ? (count !== undefined ? <span className="tp-accounts">{count} account{count === 1 ? "" : "s"}</span> : <span className="note" title="Link them to their portal login under Details to count their accounts">—</span>) : paidBy === "hour" ? (
+                      <>
+                        <Num label={`${t.label} hours`} value={t.units} placeholder="0" onSave={(n) => edit(t.id, { units: n ?? 0 })} />
+                        {count !== undefined && <span className="tp-accounts sub">{count} account{count === 1 ? "" : "s"}</span>}
+                      </>
+                    ) : (
                       <>
                         <Num label={`${t.label} ${paidBy === "account" ? "accounts" : "hours"}`} value={t.units} placeholder={count !== undefined ? String(count) : "0"} onSave={(n) => edit(t.id, { units: n ?? 0 })} />
                         {paidBy === "account" && count !== undefined && count !== (t.units ?? 0) && (
