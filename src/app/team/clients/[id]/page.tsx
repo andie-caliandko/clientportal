@@ -45,7 +45,7 @@ export default async function ClientDetail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ created?: string; answers?: string; tab?: string; restored?: string; invite?: string; brief?: string }>;
+  searchParams: Promise<{ created?: string; answers?: string; tab?: string; restored?: string; invite?: string; brief?: string; layout?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -161,14 +161,63 @@ export default async function ClientDetail({
       )}
     </div>
   );
+  // Questionnaires: under Onboarding on today's page, their own card under Questionnaires & files in the new layout.
+  const questionnaires = (
+    <>
+          <h3 className="eyebrow" style={{ margin: "6px 0 0" }}>Questionnaires</h3>
+          <ul className="list">
+            {inOrder((sentRows.data ?? []) as SentForm[]).map((r) => (
+              <li key={r.form}>
+                {formTitle(r.form)}
+                <span className="r">
+                  {r.submitted_at ? <span className="pill ok">Sent back {short(r.submitted_at)}</span> : <span className="note">Sent {short(r.sent_at)}, waiting</span>}
+                  <AnswersButton clientId={client.id} clientName={client.name} form={r.form} title={formTitle(r.form)}
+                    items={((questions.data ?? []) as Question[]).filter((q) => q.form === r.form).map((q) => ({ id: q.id, position: q.position, prompt: q.prompt, answer: answerBy[q.id] ?? "" }))} />
+                </span>
+              </li>
+            ))}
+            {!sentRows.data?.length && <li className="note">None sent yet.</li>}
+          </ul>
+          {canEdit && (
+            <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
+              contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
+          )}
+    </>
+  );
   // Account health is for social clients only. It appears as soon as Social media is one of their services.
   const social = isSocial(client.services);
   const tab = sp.tab === "health" && social ? "health" : sp.tab === "messages" ? "messages" : "portal";
-  const tabs = (
+  // Preview of the new layout (?layout=new): the Portal tab split into topic tabs. Today's page is unchanged without it.
+  const SECTIONS = [
+    { id: "calendars", label: "Content calendars" },
+    { id: "tasks", label: "Tasks" },
+    { id: "files", label: "Questionnaires & files" },
+    { id: "onboarding", label: "Onboarding" },
+  ] as const;
+  const preview = sp.layout === "new";
+  const view: string | null = preview ? (SECTIONS.some((x) => x.id === sp.tab) ? sp.tab! : tab === "portal" && sp.tab !== "info" ? "calendars" : sp.tab === "info" ? "info" : null) : null;
+  const show = (group: string) => !view || view === group;
+  const here = (t?: string) => `/team/clients/${client.id}?${new URLSearchParams({ ...(t ? { tab: t } : {}), ...(preview ? { layout: "new" } : {}) })}`;
+  const tabs = preview ? (
+    <div className="tabs" role="tablist" aria-label="Client sections">
+      {SECTIONS.map((x) => <Link key={x.id} href={here(x.id)} role="tab" aria-selected={view === x.id}>{x.label}</Link>)}
+      <Link href={here("messages")} role="tab" aria-selected={tab === "messages"}>Messages</Link>
+      {social && <Link href={here("health")} role="tab" aria-selected={tab === "health"}>Account health</Link>}
+      <Link href={here("info")} role="tab" aria-selected={view === "info"}>Client info</Link>
+    </div>
+  ) : (
     <div className="tabs" role="tablist" aria-label="Client sections">
       <Link href={`/team/clients/${client.id}`} role="tab" aria-selected={tab === "portal"}>Portal</Link>
       {social && <Link href={`/team/clients/${client.id}?tab=health`} role="tab" aria-selected={tab === "health"}>Account health · internal</Link>}
       <Link href={`/team/clients/${client.id}?tab=messages`} role="tab" aria-selected={tab === "messages"}>Messages</Link>
+    </div>
+  );
+  const tabsRow = (
+    <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
+      {tabs}
+      {isAdmin && (preview
+        ? <Link className="note" href={`/team/clients/${client.id}`}>Back to the current layout</Link>
+        : <Link className="note" href={`/team/clients/${client.id}?layout=new`}>Preview the new layout</Link>)}
     </div>
   );
 
@@ -184,7 +233,7 @@ export default async function ClientDetail({
           </div>
           {headActions}
         </div>
-        {tabs}
+        {tabsRow}
       <div className="panel">
         <h2>Messages</h2>
         <p className="note">These also appear in the client&apos;s Slack channel. Replies in Slack show up in their portal automatically.</p>
@@ -223,7 +272,7 @@ export default async function ClientDetail({
           </div>
           {headActions}
         </div>
-        {tabs}
+        {tabsRow}
         <div className="row" style={{ alignItems: "center" }}>
           <Link className="btn sm" href={`/team/clients/${client.id}/report`}>Create a report</Link>
           <span className="note">Pick a time frame, then share it with the client or the team.</span>
@@ -250,7 +299,7 @@ export default async function ClientDetail({
         {headActions}
       </div>
       {!canEdit && <p className="readonly">View only. Creators can see this account but can&apos;t make changes.</p>}
-      {tabs}
+      {tabsRow}
       {client.archived_at && (
         <div className="readonly" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
           <span>
@@ -277,6 +326,7 @@ export default async function ClientDetail({
       {sp.created && sp.invite === "failed" && <p className="readonly">Client created, but the portal invite didn&apos;t send. Check their email and add them under People on their portal.</p>}
       {sp.brief && <p className="readonly">The project brief didn&apos;t save{sp.brief === "brief-file" ? " (the file didn't upload)" : ""}. Add it under Project briefs below.</p>}
 
+      {show("tasks") && (
       <div className="panel">
         <h2>Tasks</h2>
         {canEdit && <NewTask clients={[{ id: client.id, name: client.name }]} people={taskPeople} clientId={client.id} />}
@@ -328,7 +378,9 @@ export default async function ClientDetail({
           </>
         )}
       </div>
+      )}
 
+      {show("tasks") && (
       <div className="panel">
         <div>
           <p className="eyebrow">Internal · the client never sees this</p>
@@ -367,7 +419,9 @@ export default async function ClientDetail({
         {!briefs.length && <p className="note">No briefs yet. Add the first one for {client.name}.</p>}
         {canEdit && <BriefForm agencyId={agency.id} clientId={client.id} />}
       </div>
+      )}
 
+      {show("tasks") && (
       <div className="panel">
         <h2>Calls</h2>
         {calls.length > 0 && (
@@ -408,9 +462,33 @@ export default async function ClientDetail({
             contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
         )}
       </div>
+      )}
 
       {/* Side-by-side cards match heights. */}
       <div className="cgrid pairs">
+        {view === "files" && (
+          <div className="panel">
+            <h2>Questionnaires</h2>
+          <ul className="list">
+              {inOrder((sentRows.data ?? []) as SentForm[]).map((r) => (
+                <li key={r.form}>
+                  {formTitle(r.form)}
+                  <span className="r">
+                    {r.submitted_at ? <span className="pill ok">Sent back {short(r.submitted_at)}</span> : <span className="note">Sent {short(r.sent_at)}, waiting</span>}
+                    <AnswersButton clientId={client.id} clientName={client.name} form={r.form} title={formTitle(r.form)}
+                      items={((questions.data ?? []) as Question[]).filter((q) => q.form === r.form).map((q) => ({ id: q.id, position: q.position, prompt: q.prompt, answer: answerBy[q.id] ?? "" }))} />
+                  </span>
+                </li>
+              ))}
+              {!sentRows.data?.length && <li className="note">None sent yet.</li>}
+            </ul>
+            {canEdit && (
+              <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
+                contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
+            )}
+          </div>
+        )}
+        {show("calendars") && (
         <div className="panel">
           <h2>Content calendar</h2>
           <p className="note">
@@ -434,7 +512,9 @@ export default async function ClientDetail({
             ))}
           </ul>
         </div>
+        )}
 
+        {show("files") && (
         <div className="panel">
           <h2>Strategy &amp; reports</h2>
           <p className="note">PDFs show inside the client&apos;s portal. They can read them without downloading anything.</p>
@@ -450,7 +530,9 @@ export default async function ClientDetail({
           </ul>
           {canEdit && <UploadDocForm agencyId={agency.id} clientId={client.id} />}
         </div>
+        )}
 
+        {show("onboarding") && (
         <div className="panel">
           <h2>Onboarding</h2>
           <ul className="list">
@@ -477,30 +559,15 @@ export default async function ClientDetail({
             ))}
           </ul>
           {canEdit ? <ContractLinkForm clientId={client.id} url={client.dubsado_project_url} /> : null}
-          <h3 className="eyebrow" style={{ margin: "6px 0 0" }}>Questionnaires</h3>
-          <ul className="list">
-            {inOrder((sentRows.data ?? []) as SentForm[]).map((r) => (
-              <li key={r.form}>
-                {formTitle(r.form)}
-                <span className="r">
-                  {r.submitted_at ? <span className="pill ok">Sent back {short(r.submitted_at)}</span> : <span className="note">Sent {short(r.sent_at)}, waiting</span>}
-                  <AnswersButton clientId={client.id} clientName={client.name} form={r.form} title={formTitle(r.form)}
-                    items={((questions.data ?? []) as Question[]).filter((q) => q.form === r.form).map((q) => ({ id: q.id, position: q.position, prompt: q.prompt, answer: answerBy[q.id] ?? "" }))} />
-                </span>
-              </li>
-            ))}
-            {!sentRows.data?.length && <li className="note">None sent yet.</li>}
-          </ul>
-          {canEdit && (
-            <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
-              contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
-          )}
+          {!view && questionnaires}
           {canEdit && !client.archived_at && (
             <StartProject clientId={client.id} templates={agency.project_tasks ?? {}} am={client.account_manager_id} me={userId}
               people={members.filter((m) => m.role === "admin" || m.user_id === client.account_manager_id || (teamRows.data ?? []).some((t) => t.user_id === m.user_id))} />
           )}
         </div>
+        )}
 
+        {show("info") && (
         <div className="panel">
           <h2>Connected</h2>
           <dl className="kv">
@@ -520,7 +587,9 @@ export default async function ClientDetail({
             <dd>{((people.data ?? []) as ClientUser[]).map((p) => `${p.display_name}${p.role === "owner" ? " (owner)" : ""}`).join(" · ") || "None"}</dd>
           </dl>
         </div>
+        )}
 
+        {show("onboarding") && (
         <div className="panel">
           <h2>People on their portal</h2>
           {!(people.data ?? []).length && client.contact_email && canEdit && !client.archived_at && (
@@ -563,7 +632,9 @@ export default async function ClientDetail({
           </ul>
           {canEdit ? <AddClientContact clientId={client.id} full={(people.data?.length ?? 0) >= 2} /> : (people.data?.length ?? 0) >= 2 && <p className="note">2 of 2 client seats used.</p>}
         </div>
+        )}
 
+        {show("info") && (
         <div className="panel">
           <h2>Client logo</h2>
           {canEdit ? (
@@ -575,7 +646,9 @@ export default async function ClientDetail({
             </div>
           )}
         </div>
+        )}
 
+        {show("calendars") && (
         <div className="panel" id="shoots" style={{ gridColumn: "1 / -1" }}>
           <div className="sec-head">
             <h2>Content shoots</h2>
@@ -586,8 +659,9 @@ export default async function ClientDetail({
             : <p className="note">No shoots scheduled. Scheduled shoots show in {client.name}&apos;s portal, and planning tasks start 45 days before.</p>}
           {shoots.length > 6 && <Link className="note" href="/team/shoots">See all {shoots.length} on Content shoots</Link>}
         </div>
+        )}
 
-        {canEdit && (
+        {show("files") && canEdit && (
           <div className="panel" id="logins" style={{ gridColumn: "1 / -1" }}>
             <div className="sec-head">
               <h2>Logins</h2>
@@ -627,6 +701,7 @@ export default async function ClientDetail({
           </div>
         )}
 
+        {show("files") && (
         <div className="panel">
           <h2>Files from the client</h2>
           <p className="note">
@@ -651,7 +726,9 @@ export default async function ClientDetail({
             </>
           )}
         </div>
+        )}
 
+        {show("info") && (
         <div className="panel">
           <h2>Team on this account</h2>
           <p className="note">Everyone listed here shows in the client&apos;s Members panel. Admins aren&apos;t shown to clients, and can open every account.</p>
@@ -708,14 +785,15 @@ export default async function ClientDetail({
           {isAdmin && !client.archived_at && <AddTeammate clientId={client.id} clientName={client.name} existing={addable} />}
           {client.archived_at && <p className="note">This client is archived, so no one new can be added. Restore them to change their team.</p>}
         </div>
+        )}
 
-        {isAdmin && (
+        {show("info") && isAdmin && (
           <div className="panel">
             <h2>Client info</h2>
             <ClientInfoForm client={client} />
           </div>
         )}
-        {isAdmin && (
+        {show("info") && isAdmin && (
         <div style={{ display: "grid", gap: 18, alignContent: "start" }}>
         {!client.archived_at && (
           <div className="panel">
