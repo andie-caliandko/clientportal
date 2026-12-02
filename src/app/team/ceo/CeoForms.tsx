@@ -7,7 +7,7 @@ import { dismissSignup, saveBilling, saveCeoSharing, setInvoicePaid } from "./ac
 
 export type PastMonth = { month: string; label: string; paid: boolean; amount: number | null; source: string | null; paidOn: string | null };
 
-/** A client's fee, invoice day and payment history (for months before the portal, too). */
+/** A client's fee and invoice day, with a read-only list of what they paid each month. */
 const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
 export function EditBilling({ clientId, clientName, fee, day, history, label }: {
@@ -45,25 +45,27 @@ export function EditBilling({ clientId, clientName, fee, day, history, label }: 
                 : "No fee set yet."}
             </p>
             {history.length > 0 && (
-              <details className="history-fold pay-history">
-                <summary><h3>Payment history</h3><span className="note">{paidCount} of {history.length} month{history.length === 1 ? "" : "s"} paid · open to tick past months or change an amount</span></summary>
-                <p className="note">Tick the months they&apos;ve paid, including before this platform, and add the date if you know it. Payments from Dubsado tick themselves.</p>
-                <div className="tablewrap">
-                  <table>
-                    <thead><tr><th scope="col">Month</th><th scope="col">Paid</th><th scope="col">Paid on</th><th scope="col">Amount</th></tr></thead>
-                    <tbody>
-                      {history.map((h) => (
-                        <tr key={h.month}>
-                          <td>{h.label}<input type="hidden" name="month" value={h.month} /></td>
-                          <td><label className="row" style={{ alignItems: "center", gap: 6 }}><input type="checkbox" name={`paid:${h.month}`} defaultChecked={h.paid} aria-label={`${h.label} paid`} />{h.source === "dubsado" && h.paid && <span className="note">from Dubsado</span>}</label></td>
-                          <td><input className="input pay-amt" type="date" name={`date:${h.month}`} defaultValue={h.paidOn ?? ""} min={`${h.month}-01`} max={`${h.month}-31`} aria-label={`${h.label} paid on`} /></td>
-                          <td><input className="input pay-amt" name={`amount:${h.month}`} inputMode="decimal" defaultValue={h.amount ?? (h.paid ? "" : fee || "")} aria-label={`${h.label} amount`} /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
+              <section className="pay-list" aria-labelledby="h-pay-list">
+                <div className="pay-list-head"><h3 id="h-pay-list">Payments</h3><span className="note">{paidCount} of {history.length} month{history.length === 1 ? "" : "s"} paid</span></div>
+                <ul>
+                  {history.map((h) => {
+                    const amt = h.amount ?? (h.paid ? fee : null);
+                    const on = h.paidOn ? new Date(`${h.paidOn}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) : null;
+                    // $0 on a paid month means an earlier payment in full covered it.
+                    const covered = h.paid && amt === 0;
+                    return (
+                      <li key={h.month} className={h.paid ? "is-paid" : ""}>
+                        <span className="pay-month">{h.label}</span>
+                        <span className="pay-on">{covered ? "Paid in full earlier" : h.paid ? (on ? `Paid ${on}` : "Paid") : "—"}</span>
+                        <span className="pay-amt-v">{h.paid && amt != null && !covered ? amt.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: amt % 1 ? 2 : 0 }) : ""}</span>
+                        <span className="pay-src">{h.paid && !covered ? (h.source === "dubsado" ? "From Dubsado" : "Marked by you") : ""}</span>
+                        <span className={`pill ${covered ? "info" : h.paid ? "ok" : "warn"}`}>{covered ? "Covered" : h.paid ? "Paid" : "Not paid"}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="note">To change a month, use Mark paid or Mark unpaid in Money in.</p>
+              </section>
             )}
             {state.error && <p className="error">{state.error}</p>}
             <div className="row">

@@ -8,7 +8,7 @@ import { ExportPdf } from "./ExportPdf";
 import { MonthView } from "./MonthView";
 import { loadMoney } from "../money.server";
 import { MonthSwitch } from "@/app/MonthSwitch";
-import { MoneyIn } from "../MoneyIn";
+import { MoneyIn, PastRevenue } from "../MoneyIn";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +50,7 @@ export default async function MonthlyCloseOut({ searchParams }: { searchParams: 
       <MonthView key={month} month={month} initial={m.data} initialDaily={m.daily} days={m.days} income={m.income} today={today}
         members={members ?? []} managed={managed}
         moneyIn={<MoneyIn agency={agency} userId={userId} month={month} today={today} m={money} />} />
+      <PastRevenue m={money} />
     </section>
   );
 }

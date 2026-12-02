@@ -46,7 +46,12 @@ describe("CEO tracker month", () => {
     expect(s.showRate).toBe(1);
     expect(s.closeRate).toBe(0.5);
     expect(s.churn).toBe(0.1);
-    expect(s.revenuePerMember).toBe(9000);
+    // Ending revenue is what was paid ($4,745), not the $18,000 typed in.
+    expect(s.ending).toBe(4745);
+    expect(s.revenuePerMember).toBe(2372.5);
+  });
+  it("keeps a typed-in ending revenue for a month with nothing paid", () => {
+    expect(monthSummary({ ending: 2000 }, {}).ending).toBe(2000);
   });
   it("works out the close rate from proposal calls when they're logged", () => {
     const p = monthSummary({}, { proposals_offered: { 2: 2 }, proposals_had: { 3: 2 }, signed: { 4: 1 } });
@@ -62,7 +67,7 @@ describe("CEO tracker month", () => {
   });
   it("adds months into a year", () => {
     const y = yearSummary([{ data: month, s }, { data: {}, s: monthSummary({ ending: 2000 }, {}) }]);
-    expect(y.revenue).toBe(20000);
+    expect(y.revenue).toBe(6745);
     expect(y.touchPoints).toBe(71);
     expect(y.takeHome).toBeCloseTo(s.takeHome);
   });

@@ -48,8 +48,10 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
         <div className="stat calc"><span>New revenue needed</span><b>{fmtMoney(s.newNeeded)}</b></div>
         <div className="stat calc"><span>Projected revenue</span><b>{fmtMoney(s.projected)}</b>
           <small className="note">{s.paid < s.projected ? `${fmtMoney(s.paid)} paid so far` : "All paid"}</small></div>
-        <div className="stat"><span>Actual ending monthly revenue</span><Num kind="money" label="Actual ending monthly revenue" value={d.ending} onSave={n("ending")} />
-          {s.paid > 0 && d.ending !== s.paid && !future && <button type="button" className="linkish" onClick={() => save({ ending: s.paid })}>Use {fmtMoney(s.paid)} paid</button>}</div>
+        {s.paid > 0 || future
+          ? <div className="stat calc"><span>Actual ending monthly revenue</span><b>{fmtMoney(s.ending)}</b><small className="note">From what&apos;s marked paid in Money in</small></div>
+          : <div className="stat"><span>Actual ending monthly revenue</span><Num kind="money" label="Actual ending monthly revenue" value={d.ending} onSave={n("ending")} />
+              <small className="note">Nothing marked paid this month, so you can type it in.</small></div>}
         <div className="stat calc"><span>Profit margin</span><b>{fmtPct(s.margin)}</b></div>
       </section>
 

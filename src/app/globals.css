@@ -1865,3 +1865,16 @@ main select.sel:not(.field select):not(.tdet select):focus-visible { outline: no
 .tp-step b { font-size: .98rem; }
 .tp-step button { width: 26px; height: 26px; font-size: .95rem; border-color: transparent; background: var(--surface-2); }
 .tdet-autosave { font-size: .8rem; }
+
+/* A client's payments in the fee pop-up: one line a month, read only. */
+.pay-list { display: grid; gap: 8px; }
+.pay-list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.pay-list-head h3 { font-size: 1.15rem; }
+.pay-list ul { list-style: none; margin: 0; padding: 0; display: grid; max-height: 320px; overflow-y: auto; border-radius: 12px; background: var(--surface-2); }
+.pay-list li { display: grid; grid-template-columns: minmax(120px, 1.3fr) minmax(80px, 1fr) minmax(70px, .8fr) minmax(100px, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; font-size: .88rem; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.pay-list li:last-child { border-bottom: 0; }
+.pay-list .pay-month { font-weight: 600; color: var(--head); }
+.pay-list .pay-on, .pay-list .pay-src { color: var(--ink-2); }
+.pay-list .pay-amt-v { font-variant-numeric: tabular-nums; text-align: right; }
+.pay-list li:not(.is-paid) .pay-month { font-weight: 500; color: var(--ink-2); }
+@media (max-width: 560px) { .pay-list li { grid-template-columns: 1fr auto; } .pay-list .pay-on, .pay-list .pay-src { grid-column: 1; font-size: .8rem; } .pay-list .pay-amt-v { text-align: left; } }

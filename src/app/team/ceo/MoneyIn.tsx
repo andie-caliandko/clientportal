@@ -8,13 +8,13 @@ import { ImportRevenue, RemoveBatch } from "./RevenueImport";
 import { money, ordinal, STATE, type Money } from "./money.server";
 import type { Agency } from "@/lib/types";
 
-/** Money in for the month: new clients to set up, every client's fee, contract and invoice, and past revenue. */
+/** Money in for the month: new clients to set up, and every client's fee, contract and invoice. */
 export function MoneyIn({ agency, userId, month, today, m, children }: {
   agency: Agency; userId: string; month: string; today: string; m: Money;
   /** Anything else that came in this month, shown at the bottom of the panel. */
   children?: React.ReactNode;
 }) {
-  const { tz, clients, members, signups, rows, startingLater, monthLabel, name, contractInfo, nice, historyFor, portalPaid, projectClients, fees, batches } = m;
+  const { tz, members, signups, rows, startingLater, monthLabel, name, contractInfo, nice, historyFor } = m;
   return (
     <>
       {(signups ?? []).length > 0 && (
@@ -139,7 +139,15 @@ export function MoneyIn({ agency, userId, month, today, m, children }: {
         ) : <p className="note">No clients starting after {monthLabel(month).split(" ")[0]}.</p> },
       ]} />
       {children}
-      <details className="panel history-fold">
+    </>
+  );
+}
+
+/** How Dubsado payments arrive, and revenue imported from before the portal. Rarely needed, so it sits at the very bottom. */
+export function PastRevenue({ m }: { m: Money }) {
+  const { tz, clients, portalPaid, projectClients, fees, batches } = m;
+  return (
+    <details className="panel history-fold">
         <summary><h2>Payments and past revenue</h2><span className="note">How payments come in from Dubsado, and revenue from before the portal</span></summary>
           <details className="history-fold">
             <summary><span className="note">How payments come in from Dubsado</span></summary>
@@ -163,7 +171,6 @@ export function MoneyIn({ agency, userId, month, today, m, children }: {
               ))}
             </ul>
           )}
-      </details>
-    </>
+    </details>
   );
 }

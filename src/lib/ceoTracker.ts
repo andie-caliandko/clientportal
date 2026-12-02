@@ -98,7 +98,9 @@ export function monthSummary(d: MonthData, daily: Daily, clients: IncomeRow[] = 
   const proposalsOffered = rowTotal(daily, "proposals_offered");
   const proposalsHad = rowTotal(daily, "proposals_had");
   const clientCount = d.clients ?? 0;
-  const ending = d.ending ?? 0;
+  // Actual ending revenue fills itself in from what was paid (client payments plus other income).
+  // A month with nothing logged keeps the number typed in by hand, for months before the portal.
+  const ending = paid > 0 ? paid : d.ending ?? 0;
 
   return {
     goal: d.goal ?? 0, starting: d.starting ?? 0, ending,
