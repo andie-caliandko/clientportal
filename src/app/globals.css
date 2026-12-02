@@ -1658,3 +1658,6 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 .more-tasks[open] summary { margin-bottom: 10px; }
 /* Dashboard: a sage line between this week's tasks and the C&K due dates. */
 .dash-divider { border: 0; height: 4px; border-radius: 999px; background: var(--sage); margin: 10px 0 2px; }
+
+/* Headings, menus and tabs: Each Word Capitalized ("Daily Engagement"). */
+h1, h2, h3, .nav a, .tabs a, .tabs button, .view-toggle a { text-transform: capitalize; }
