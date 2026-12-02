@@ -9,6 +9,7 @@ import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { isClientFacing, isOldApprovalReminder } from "@/lib/tasks";
 import type { Task } from "@/lib/types";
+import { TaskCheck } from "../TaskMoves";
 
 export const dynamic = "force-dynamic";
 
@@ -146,8 +147,11 @@ export default async function Dashboard() {
                 </li>
               ))}
               {thisWeek.map((t) => (
-                <li key={t.id}>
-                  <span><Link href={`/team/tasks/${t.id}`}><b>{t.title}</b></Link></span>
+                <li key={t.id} data-task-row={t.id} className="dash-task">
+                  <span className="dash-task-main">
+                    {member.role !== "creator" && <TaskCheck id={t.id} title={t.title} forClient={!!t.client_assignee_id} />}
+                    <Link href={`/team/tasks/${t.id}`} scroll={false}><b>{t.title}</b></Link>
+                  </span>
                   <span className="r note">{dayOf(new Date(t.due_at!)) === today ? "Today" : shortDay(t.due_at!)}</span>
                 </li>
               ))}

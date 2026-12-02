@@ -1929,3 +1929,6 @@ main .tp-table select.sel { padding-right: 2em; font-weight: 400; color: var(--i
 .mg-bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
 .mg-num { font-size: .82rem; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 600px) { .mg-list li { grid-template-columns: auto minmax(0, 1fr) auto; } .mg-num { display: none; } }
+/* Dashboard tasks: check them off right from the list. */
+.dash-task-main { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.dash-task-main .t-check { flex: none; }
