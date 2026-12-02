@@ -1864,3 +1864,4 @@ main select.sel:not(.field select):not(.tdet select):focus-visible { outline: no
 .tp-step { gap: 6px; }
 .tp-step b { font-size: .98rem; }
 .tp-step button { width: 26px; height: 26px; font-size: .95rem; border-color: transparent; background: var(--surface-2); }
+.tdet-autosave { font-size: .8rem; }

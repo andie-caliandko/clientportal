@@ -4,7 +4,7 @@ import { Modal } from "@/app/Modal";
 import { ServicesPicker } from "./ServicesPicker";
 import { FORMS } from "@/lib/questionnaires";
 import { BASE_DAYS, PROJECTS, planProject, projectLabel, type ProjectId, type TemplateTask } from "@/lib/projectTasks";
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
 import { avatarUrl } from "@/app/Avatar";
@@ -529,6 +529,24 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
       router.refresh();
     }
   }, [state, closeOnSave, router]);
+  // Changes save on their own when the task closes (click outside, ×, Esc) or the page is left.
+  const formRef = useRef<HTMLFormElement>(null);
+  const dirty = useRef(false);
+  const submitted = useRef(false);
+  useEffect(() => {
+    if (readOnly) return;
+    const form = formRef.current;
+    if (!form) return;
+    const flush = () => {
+      if (!dirty.current || submitted.current) return;
+      const data = new FormData(form);
+      if (!String(data.get("title") ?? "").trim()) return;
+      dirty.current = false;
+      void updateTask({}, data).then(() => router.refresh());
+    };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [readOnly, router]);
   const team = people.team.filter((m) => !client || m.role === "admin" || people.onClient[client]?.includes(m.user_id));
   const contacts = client ? people.contacts[client] ?? [] : [];
   const clientName = clients.find((c) => c.id === client)?.name;
@@ -538,7 +556,9 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
   const dueLabel = due ? new Date(`${due}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) : null;
 
   return (
-    <form action={action} className="tdet">
+    <form action={action} className="tdet" ref={formRef}
+      onChange={() => { dirty.current = true; }} onInput={() => { dirty.current = true; }}
+      onSubmit={() => { submitted.current = true; dirty.current = false; }}>
       <input type="hidden" name="id" value={task.id} />
       <input type="hidden" name="status" value={shownStatus} />
       <fieldset disabled={readOnly} className="tdet-fields">
@@ -578,7 +598,7 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
             </span>
             <input className="tdet-plain tdet-date" id="e-due" name="due" type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-describedby="e-due-said" />
             <span id="e-due-said" className="sr-only">{dueLabel ?? "No due date"}</span>
-            {due && !readOnly && <button type="button" className="tdet-x" aria-label="Remove the due date" onClick={() => setDue("")}>×</button>}
+            {due && !readOnly && <button type="button" className="tdet-x" aria-label="Remove the due date" onClick={() => { dirty.current = true; setDue(""); }}>×</button>}
           </div>
         </div>
 
@@ -613,7 +633,9 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
       </fieldset>
       {state.error && <p className="error">{state.error}</p>}
       {state.ok && <p className="flash">{state.ok}</p>}
-      {!readOnly && <div><button className="btn" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button></div>}
+      {!readOnly && (closeOnSave
+        ? <p className="note tdet-autosave">Changes save on their own when you close this.</p>
+        : <div><button className="btn" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button></div>)}
     </form>
   );
 }
