@@ -568,10 +568,7 @@ export default async function ClientDetail({
             <div><dt>Start date</dt><dd>{client.start_date ? new Date(`${client.start_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : <span className="note">Not set</span>}</dd></div>
             <div><dt>Website</dt><dd>{client.website ? <a href={client.website} target="_blank" rel="noreferrer">{client.website.replace(/^https?:\/\//, "")}</a> : <span className="note">Not set</span>}</dd></div>
             <div><dt>Portal people</dt><dd>{((people.data ?? []) as ClientUser[]).map((x) => `${x.display_name}${x.role === "owner" ? " (owner)" : ""}`).join(" · ") || <span className="note">None yet</span>}</dd></div>
-            <div><dt>Google Drive</dt><dd style={{ display: "grid", gap: 6 }}>
-              {client.drive_folder_id ? <a href={driveFolderUrl(client.drive_folder_id)} target="_blank" rel="noreferrer">Open folder</a> : <span className="note">Not set</span>}
-              {isAdmin && !client.archived_at && <DriveShareToggle clientId={client.id} shared={!!client.drive_shared} hasFolder={!!client.drive_folder_id} />}
-            </dd></div>
+            <div><dt>Google Drive</dt><dd>{client.drive_folder_id ? <a href={driveFolderUrl(client.drive_folder_id)} target="_blank" rel="noreferrer">Open folder</a> : <span className="note">Not set</span>}{client.drive_shared ? <span className="note"> · shared with them</span> : null}</dd></div>
             <div><dt>Slack channel</dt><dd>{client.slack_channel_id
               ? slackInfo ? <>#{slackInfo.name}{!slackInfo.isMember && <><br /><span className="note">The portal app isn&apos;t in this channel yet. Type /invite @Cali Ko Portal there.</span></>}</> : client.slack_channel_id
               : <span className="note">Not set</span>}</dd></div>
@@ -579,6 +576,7 @@ export default async function ClientDetail({
             <div><dt>Contract</dt><dd>{client.dubsado_project_url ? <a href={client.dubsado_project_url} target="_blank" rel="noreferrer">Open contract</a> : <span className="note">No link yet</span>}</dd></div>
             <div><dt>Dubsado email</dt><dd>{client.dubsado_email ?? <span className="note">Not set</span>}</dd></div>
           </dl>
+          {isAdmin && !client.archived_at && <DriveShareToggle clientId={client.id} shared={!!client.drive_shared} hasFolder={!!client.drive_folder_id} />}
         </div>
         )}
 

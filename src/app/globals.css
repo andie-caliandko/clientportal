@@ -947,7 +947,7 @@ button.stat[aria-pressed="true"] { border-color: var(--primary); box-shadow: ins
 .ceo-totals { grid-template-columns: 1fr; }
 .ceo-totals .stat b { font-size: 2.8rem; }
 .rv-dup td { opacity: .5; }
-.onb-progress { display: grid; gap: 8px; background: var(--surface-2); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.onb-progress { display: grid; gap: 8px; margin-bottom: 6px; }
 .onb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .onb-progress .goal-bar { max-width: none; }
 .onb-left { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1577,7 +1577,7 @@ a.shoot-ev { display: block; }
 :root[data-theme="dark"] .dash-goal-bar i, :root[data-theme="dark"] .dash-goal-list li.done .dash-goal-check { background: var(--head); border-color: var(--head); }
 
 /* ---- Client page, new layout (preview) ---- */
-.onb-progress { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--sage) 55%, var(--surface)); color: var(--primary); }
+.onb-progress { display: grid; gap: 8px; color: var(--primary); }
 .onb-progress b { font-family: var(--serif); font-weight: 400; font-size: 1.5rem; }
 .onb-progress .progress { background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .onb-progress .progress i { background: var(--primary); }
