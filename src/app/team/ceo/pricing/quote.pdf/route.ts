@@ -4,6 +4,7 @@ import { rates } from "@/lib/pricing";
 import { loadPricing } from "@/lib/pricing.server";
 import { quotePdf } from "@/lib/quotePdf";
 import { requireTeam } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
 
 /** A quote as a PDF to send the prospect (owner only). */
 export async function GET(req: Request) {
@@ -20,6 +21,8 @@ export async function GET(req: Request) {
     date: new Date().toLocaleDateString("en-US", { timeZone: agency.timezone, month: "long", day: "numeric", year: "numeric" }),
     quote,
     r: rates(p.settings, p.team.lines, p.expenses.lines),
+    logo: agency.brand?.logo,
+    clientName: quote.clientId ? (await (await createClient()).from("clients").select("name").eq("id", quote.clientId).maybeSingle()).data?.name : undefined,
   });
   const name = `${(quote.business || quote.name).replace(/[^\w\s-]/g, "").trim() || "Quote"} proposal.pdf`;
   return new NextResponse(Buffer.from(pdf), {

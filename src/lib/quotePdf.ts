@@ -1,13 +1,16 @@
-import { PDFDocument, type PDFFont } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import { pdfSafe, wrap } from "./answersPdf";
 import { pdfBrand, titleCase } from "./pdfBrand";
-import { optionSummary, type Quote, type Rates } from "./pricing";
+import { optionSummary, quoteTotals, type Quote, type Rates } from "./pricing";
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 });
 
 /** A quote for the prospect: each option, what's included and its price. Never hours, rates or costs. */
-export async function quotePdf(opts: { agency: string; primary?: string; date: string; quote: Quote; r: Rates }) {
+export async function quotePdf(opts: { agency: string; primary?: string; date: string; quote: Quote; r: Rates; logo?: string; clientName?: string }) {
   const { quote: q } = opts;
+  if (q.picks) return builtQuotePdf(opts);
   const doc = await PDFDocument.create();
   doc.setTitle(`${opts.agency} proposal for ${q.business || q.name}`);
   doc.setAuthor(opts.agency);
@@ -55,6 +58,121 @@ export async function quotePdf(opts: { agency: string; primary?: string; date: s
       y -= 8;
     }
     y -= 14;
+  }
+  return doc.save();
+}
+
+/**
+ * A quote made in the quote builder, as a clean branded proposal: logo, who it's for, each item
+ * with what's included and its price, the totals and any note. Never hours, rates or costs.
+ */
+async function builtQuotePdf(opts: { agency: string; primary?: string; date: string; quote: Quote; logo?: string; clientName?: string }) {
+  const q = opts.quote, picks = q.picks ?? [];
+  const doc = await PDFDocument.create();
+  const who = opts.clientName || q.business || q.contact || q.name;
+  doc.setTitle(`${opts.agency} proposal for ${who}`);
+  doc.setAuthor(opts.agency);
+  const b = await pdfBrand(doc, opts.primary);
+  const W = 612, H = 792, M = 56, width = W - M * 2;
+  const muted = rgb(0.42, 0.47, 0.46);
+  let page = doc.addPage([W, H]);
+  let y = H - M;
+  const footer = () => {
+    const t = pdfSafe(`${opts.agency}  ·  Proposal for ${who}`, b.body);
+    page.drawText(t, { x: M, y: 32, size: 8, font: b.body, color: muted });
+  };
+  footer();
+  // Content can run down to just above the footer line.
+  const room = (need: number) => { if (y - need < 50) { page = doc.addPage([W, H]); y = H - M; footer(); } };
+  const textAt = (t: string, x: number, yy: number, font: PDFFont, size: number, color = b.ink) =>
+    page.drawText(pdfSafe(t, font), { x, y: yy, size, font, color });
+  const rightAt = (t: string, xr: number, yy: number, font: PDFFont, size: number, color = b.ink) => {
+    const safe = pdfSafe(t, font);
+    page.drawText(safe, { x: xr - font.widthOfTextAtSize(safe, size), y: yy, size, font, color });
+  };
+
+  // Header: logo on the left, "Proposal" and the date on the right.
+  let logoDrawn = false;
+  if (opts.logo?.startsWith("/") && /\.png$/i.test(opts.logo)) {
+    try {
+      const img = await doc.embedPng(await readFile(path.join(process.cwd(), "public", opts.logo.replace(/^\/+/, ""))));
+      const h = 40, w = (img.width / img.height) * h;
+      page.drawImage(img, { x: M, y: y - h, width: Math.min(w, 200), height: h });
+      logoDrawn = true;
+    } catch { /* fall back to the name */ }
+  }
+  if (!logoDrawn) textAt(opts.agency, M, y - 24, b.heading, 22);
+  rightAt("PROPOSAL", W - M, y - 14, b.label, 9);
+  rightAt(opts.date, W - M, y - 30, b.body, 10, muted);
+  y -= 78;
+
+  // Who it's for.
+  textAt("PREPARED FOR", M, y, b.label, 8.5, muted);
+  y -= 34;
+  for (const line of wrap(pdfSafe(titleCase(who), b.heading), b.heading, 32, width)) { textAt(line, M, y, b.heading, 32); y -= 36; }
+  if (q.contact && q.contact !== who) { textAt(q.contact, M, y + 8, b.body, 11, muted); y -= 14; }
+  y -= 8;
+  page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: b.line });
+  y -= 28;
+
+  const section = (title: string, kind: "monthly" | "one_time") => {
+    const rows = picks.filter((p) => p.kind === kind);
+    if (!rows.length) return;
+    room(60);
+    textAt(titleCase(title), M, y, b.heading, 20);
+    y -= 22;
+    for (const p of rows) {
+      const inc = (p.includes ?? []).filter(Boolean);
+      room(30 + Math.min(inc.length, 12) * 13);
+      y -= 6;
+      page.drawRectangle({ x: M, y: y - 24, width, height: 26, color: b.tint });
+      textAt(p.label, M + 12, y - 16, b.label, 11);
+      rightAt(p.price === null ? "To be confirmed" : `${money(p.price)}${kind === "monthly" ? " / month" : ""}`, W - M - 12, y - 16, b.label, 11);
+      y -= 40;
+      // What's included, in two columns when there's a lot.
+      const cols = inc.length > 6 ? 2 : 1;
+      const colW = (width - 24) / cols;
+      const perCol = Math.ceil(inc.length / cols);
+      inc.forEach((item, i) => {
+        const c = Math.floor(i / perCol), r = i % perCol;
+        const x = M + 14 + c * colW, yy = y - r * 13;
+        page.drawCircle({ x: x + 2, y: yy + 3, size: 1.6, color: b.ink });
+        let t = pdfSafe(item, b.body);
+        while (t.length > 1 && b.body.widthOfTextAtSize(t, 9.5) > colW - 16) t = t.slice(0, -1);
+        page.drawText(t === pdfSafe(item, b.body) ? t : `${t.trimEnd()}…`, { x: x + 9, y: yy, size: 9.5, font: b.body, color: b.ink });
+      });
+      y -= perCol * 13 + 10;
+    }
+    y -= 18;
+  };
+  section("Monthly", "monthly");
+  section("One time", "one_time");
+
+  // Totals.
+  const t = quoteTotals(picks);
+  const lines: [string, string][] = [];
+  if (t.monthly) lines.push(["Monthly investment", `${money(t.monthly)} / month`]);
+  if (t.oneTime) lines.push(["One-time investment", money(t.oneTime)]);
+  if (q.months && t.monthly) lines.push([`${q.months}-month agreement`, `${money(t.monthly * q.months + t.oneTime)} total`]);
+  if (lines.length) {
+    const h = 22 + lines.length * 22;
+    room(h + 8);
+    y -= 4;
+    page.drawRectangle({ x: M, y: y - h, width, height: h, color: b.ink });
+    const cream = rgb(0.96, 0.94, 0.91);
+    lines.forEach(([l, v], i) => {
+      const yy = y - 26 - i * 22;
+      textAt(l, M + 16, yy, i === 0 ? b.label : b.body, i === 0 ? 12 : 10.5, cream);
+      rightAt(v, W - M - 16, yy, b.label, i === 0 ? 14 : 11, cream);
+    });
+    y -= h + 24;
+  }
+
+  if (q.notes?.trim()) {
+    room(32);
+    textAt("NOTES", M, y, b.label, 8.5, muted);
+    y -= 16;
+    for (const line of wrap(pdfSafe(q.notes.trim(), b.body), b.body, 10.5, width)) { room(14); textAt(line, M, y, b.body, 10.5); y -= 15; }
   }
   return doc.save();
 }

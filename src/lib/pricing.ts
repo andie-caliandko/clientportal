@@ -16,7 +16,41 @@ export type Offer = {
   price: number | null;
   note?: string;
   items: Item[];
+  /** Where it shows in the quote builder (see GROUPS). Older offers are sorted by name. */
+  group?: string;
 };
+
+/** The quote builder's menu sections. "one": pick one (or none); "many": add any. */
+export const GROUPS = [
+  { id: "package", label: "Package", pick: "one" },
+  { id: "posting", label: "Posting Frequency", pick: "one" },
+  { id: "shoots", label: "Content Shoots", pick: "one" },
+  { id: "email", label: "Email Marketing", pick: "one" },
+  { id: "addons", label: "Add-Ons", pick: "many" },
+  { id: "projects", label: "One-Time Projects", pick: "many" },
+] as const;
+export type GroupId = (typeof GROUPS)[number]["id"];
+
+/** Which section an offer sits in: its own setting, or a best guess from its name. */
+export function groupOf(o: Pick<Offer, "name" | "kind" | "group">): GroupId {
+  if (o.group && GROUPS.some((g) => g.id === o.group)) return o.group as GroupId;
+  const n = o.name.toLowerCase();
+  if (/shoot/.test(n)) return "shoots";
+  if (/email|newsletter/.test(n)) return "email";
+  if (/post(s|ing)? (a|per) week|frequency/.test(n)) return "posting";
+  if (o.kind === "one_time") return "projects";
+  if (/add on|add-on/.test(n)) return "addons";
+  return "package";
+}
+
+/** Something picked for a quote, with its price at the time (so later price changes don't rewrite old quotes). */
+export type QuotePick = { id: string; offerId?: string; label: string; group: string; kind: "monthly" | "one_time"; price: number | null; includes?: string[] };
+
+/** A built quote's monthly and one-time totals. A pick with no price yet counts as $0 and is flagged. */
+export function quoteTotals(picks: QuotePick[]) {
+  const sumOf = (k: QuotePick["kind"]) => sum(picks.filter((p) => p.kind === k).map((p) => p.price ?? 0));
+  return { monthly: sumOf("monthly"), oneTime: sumOf("one_time"), unpriced: picks.filter((p) => p.price === null).length };
+}
 
 export type PricingSettings = {
   /** Yearly salary goal (gross). */
@@ -33,7 +67,17 @@ export type PricingSettings = {
 
 export type QuoteLine = Item & { group?: string; once?: boolean };
 export type QuoteOption = { id: string; label: string; lines: QuoteLine[]; monthly?: number | null; oneTime?: number | null };
-export type Quote = { id: string; name: string; business?: string; notes?: string; created: string; options: QuoteOption[] };
+export type Quote = {
+  id: string; name: string; business?: string; notes?: string; created: string; options: QuoteOption[];
+  /** Built with the quote builder: what was picked. Older quotes use `options` instead. */
+  picks?: QuotePick[];
+  /** The portal client it's for, if they're in the portal. */
+  clientId?: string;
+  /** Who it's for when they're not in the portal yet. */
+  contact?: string; email?: string;
+  /** Agreement length in months (0 or blank: month to month). */
+  months?: number;
+};
 
 export type Line = { id: string; label: string; amount: number };
 
@@ -167,6 +211,7 @@ export function cleanOffers(v: unknown): Offer[] | null {
       price: x.price === null || x.price === undefined || x.price === "" ? null : num(x.price) ?? null,
       ...(typeof x.note === "string" && x.note ? { note: str(x.note, 1000) } : {}),
       items: cleanItems(x.items).map(({ id: i, label, hours, cost }) => ({ id: i, label, hours, ...(cost ? { cost } : {}) })),
+      ...(typeof x.group === "string" && GROUPS.some((g) => g.id === x.group) ? { group: x.group } : {}),
     };
   });
 }
@@ -186,6 +231,22 @@ export function cleanQuote(v: unknown): Quote | null {
     options: options.length ? options : [{ id: id(null), label: "Option 1", lines: [], monthly: null, oneTime: null }],
   };
   if (typeof q.business === "string" && q.business) quote.business = str(q.business, 160);
+  if (Array.isArray(q.picks)) {
+    quote.picks = q.picks.slice(0, 60).filter((p) => p && typeof p === "object").map((p) => {
+      const x = p as Record<string, unknown>;
+      return {
+        id: id(x.id), label: str(x.label, 160) || "Item", group: str(x.group, 40) || "addons",
+        kind: x.kind === "one_time" ? "one_time" as const : "monthly" as const,
+        price: x.price === null || x.price === undefined || x.price === "" ? null : num(x.price) ?? null,
+        ...(typeof x.offerId === "string" ? { offerId: str(x.offerId, 40) } : {}),
+        ...(Array.isArray(x.includes) ? { includes: x.includes.slice(0, 40).map((i) => str(i, 200)).filter(Boolean) } : {}),
+      };
+    });
+  }
+  if (typeof q.clientId === "string" && /^[0-9a-f-]{36}$/.test(q.clientId)) quote.clientId = q.clientId;
+  if (typeof q.contact === "string" && q.contact) quote.contact = str(q.contact, 160);
+  if (typeof q.email === "string" && q.email) quote.email = str(q.email, 200);
+  { const m = num(q.months, 60); if (m) quote.months = Math.round(m); }
   if (typeof q.notes === "string" && q.notes) quote.notes = str(q.notes, 4000);
   return JSON.stringify(quote).length > 200_000 ? null : quote;
 }
