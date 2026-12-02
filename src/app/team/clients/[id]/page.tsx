@@ -195,14 +195,13 @@ export default async function ClientDetail({
   const tab = sp.tab === "health" && social ? "health" : sp.tab === "messages" ? "messages" : "portal";
   // Preview of the new layout (?layout=new): the Portal tab split into topic tabs. Today's page is unchanged without it.
   const SECTIONS = [
-    { id: "calendars", label: "Content calendars" },
-    { id: "tasks", label: "Tasks" },
-    { id: "files", label: "Questionnaires & files" },
+    { id: "work", label: "Tasks & content" },
     { id: "onboarding", label: "Onboarding" },
   ] as const;
   const preview = sp.layout === "new";
-  const view: string | null = preview ? (SECTIONS.some((x) => x.id === sp.tab) ? sp.tab! : tab === "portal" && sp.tab !== "info" ? "calendars" : sp.tab === "info" ? "info" : null) : null;
-  const show = (group: string) => !view || view === group;
+  const view: string | null = preview ? (SECTIONS.some((x) => x.id === sp.tab) ? sp.tab! : tab === "portal" && sp.tab !== "info" ? "work" : sp.tab === "info" ? "info" : null) : null;
+  // Tasks, content calendars, shoots, calls, reports and files all live on one "Tasks & content" tab.
+  const show = (group: string) => !view || view === (["tasks", "calendars", "files"].includes(group) ? "work" : group);
   const here = (t?: string) => `/team/clients/${client.id}?${new URLSearchParams({ ...(t ? { tab: t } : {}), ...(preview ? { layout: "new" } : {}) })}`;
   const tabs = preview ? (
     <div className="tabs" role="tablist" aria-label="Client sections">
@@ -219,7 +218,8 @@ export default async function ClientDetail({
     </div>
   );
   const tabsRow = (
-    <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
+    <div className="row client-tabs-row" style={{ alignItems: "center", justifyContent: "space-between" }}>
+      {preview && <span className="lyt-new" hidden />}
       {tabs}
       {isAdmin && (preview
         ? <Link className="note" href={`/team/clients/${client.id}`}>Back to the current layout</Link>
@@ -472,8 +472,8 @@ export default async function ClientDetail({
 
       {/* Side-by-side cards match heights. */}
       <div className="cgrid pairs">
-        {view === "files" && (
-          <div className="panel">
+        {view === "onboarding" && (
+          <div className="panel" style={{ order: 1 }}>
             <h2>Questionnaires</h2>
           <ul className="list">
               {formRows.map((r) => (
@@ -541,6 +541,16 @@ export default async function ClientDetail({
         {show("onboarding") && (
         <div className="panel">
           <h2>Onboarding</h2>
+          {view && (() => {
+            const live = ((steps.data ?? []) as Step[]).filter((x) => !removed.has(x.id));
+            const n = live.filter((x) => done.has(x.id)).length;
+            return (
+              <div className="onb-progress">
+                <span><b>{n} of {live.length}</b> done{n === live.length && live.length ? " · all finished" : ""}</span>
+                <span className="progress" aria-hidden="true"><i style={{ width: `${live.length ? (n / live.length) * 100 : 0}%` }} /></span>
+              </div>
+            );
+          })()}
           <ul className="list">
             {((steps.data ?? []) as Step[]).map((s) => (
               <li key={s.id} className={removed.has(s.id) ? "step-removed" : undefined}>
@@ -575,7 +585,7 @@ export default async function ClientDetail({
 
         {show("info") && (
         <div className="panel">
-          <h2>Connected</h2>
+          <h2>Links and accounts</h2>
           <dl className="kv">
             <dt>Google Drive</dt><dd style={{ display: "grid", gap: 6 }}>
               {client.drive_folder_id ? <a href={driveFolderUrl(client.drive_folder_id)} target="_blank" rel="noreferrer">Open folder</a> : <span className="note">Not set</span>}
@@ -596,7 +606,7 @@ export default async function ClientDetail({
         )}
 
         {show("onboarding") && (
-        <div className="panel">
+        <div className="panel" style={view === "onboarding" ? { order: 2 } : undefined}>
           <h2>People on their portal</h2>
           {!(people.data ?? []).length && client.contact_email && canEdit && !client.archived_at && (
             <SendSavedInvite clientId={client.id} name={client.contact_name ?? client.contact_email} email={client.contact_email} />
@@ -735,7 +745,7 @@ export default async function ClientDetail({
         )}
 
         {show("info") && (
-        <div className="panel">
+        <div className="panel" style={view === "info" ? { order: 10, gridColumn: "1 / -1" } : undefined}>
           <h2>Team on this account</h2>
           <p className="note">Everyone listed here shows in the client&apos;s Members panel. Admins aren&apos;t shown to clients, and can open every account.</p>
           <ul className="list">

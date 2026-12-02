@@ -182,7 +182,7 @@ select.sel { border: 1px solid var(--line); background: var(--surface); border-r
 .who-list { list-style: none; margin: 6px 0 0; padding: 0 4px; display: grid; gap: 4px; font-size: .85rem; color: var(--ink-2); }
 .who-list li.done { color: var(--ink); }
 .due-strip { display: grid; gap: 8px; }
-.due-strip ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.due-strip ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .due-strip li { display: grid; gap: 2px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: .9rem; }
 .due-strip li span { color: var(--ink-2); font-size: .82rem; }
 .due-strip li.soon { border-color: var(--accent); background: var(--accent-soft); }
@@ -416,10 +416,23 @@ td a:hover { text-decoration: underline; }
 .flash { background: var(--ok-soft); color: var(--ok); border-radius: 12px; padding: .7em 1em; font-weight: 600; }
 
 @media (max-width: 780px) {
-  .two, .cgrid { grid-template-columns: 1fr; }
+  .two, .cgrid { grid-template-columns: minmax(0, 1fr); }
   .step { grid-template-columns: auto 1fr; }
   .step .act { grid-column: 2; }
-  .ws { grid-template-columns: 1fr; }
+  /* minmax(0, 1fr): the menu scrolls sideways instead of stretching the page wider than the phone. */
+  .ws { grid-template-columns: minmax(0, 1fr); }
+  .side, .main { min-width: 0; }
+  .nav a { white-space: nowrap; }
+  /* Page sections are grids; keep their one column within the screen, and let rows of buttons wrap. */
+  .main section, .main .panel { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .list li > * { min-width: 0; }
+  input[type="file"] { max-width: 100%; }
+  .field { min-width: 0; }
+  .list li .r { flex-wrap: wrap; }
+  .me-top { flex-wrap: wrap; justify-content: flex-start; }
+  .me-top-date { flex-basis: 100%; }
+  .top > * { min-width: 0; max-width: 100%; }
+  .top .row, .top > div:last-child { flex-wrap: wrap; }
   .side { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; gap: 10px; }
   .side .brand, .me { display: none; }
   .nav { grid-auto-flow: column; overflow-x: auto; }
@@ -1557,3 +1570,27 @@ a.shoot-ev { display: block; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dash-goals :is(h2, .eyebrow, .dash-goal-pct, .dash-goals-empty) { color: var(--head); } :root:not([data-theme="light"]) .dash-goal-bar i, :root:not([data-theme="light"]) .dash-goal-list li.done .dash-goal-check { background: var(--head); border-color: var(--head); } }
 :root[data-theme="dark"] .dash-goals :is(h2, .eyebrow, .dash-goal-pct, .dash-goals-empty) { color: var(--head); }
 :root[data-theme="dark"] .dash-goal-bar i, :root[data-theme="dark"] .dash-goal-list li.done .dash-goal-check { background: var(--head); border-color: var(--head); }
+
+/* ---- Client page, new layout (preview) ---- */
+.onb-progress { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--sage) 55%, var(--surface)); color: var(--primary); }
+.onb-progress b { font-family: var(--serif); font-weight: 400; font-size: 1.5rem; }
+.onb-progress .progress { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.onb-progress .progress i { background: var(--primary); }
+/* Smoother form boxes: a light fill, a hairline border, a soft focus ring. */
+main:has(.lyt-new) .input, main:has(.lyt-new) .sel, main:has(.lyt-new) .multi-btn {
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); background: var(--surface); border-radius: 10px;
+  padding: .65em .9em; font-size: .98rem; box-shadow: 0 1px 2px color-mix(in srgb, var(--primary) 5%, transparent); transition: border-color .15s, box-shadow .15s; }
+main:has(.lyt-new) .input:hover, main:has(.lyt-new) .sel:hover { border-color: color-mix(in srgb, var(--head) 25%, var(--line)); }
+main:has(.lyt-new) .input:focus, main:has(.lyt-new) .sel:focus { outline: none; border-color: color-mix(in srgb, var(--head) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sage) 70%, transparent); }
+main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: var(--ink-2); }
+/* Phones: tabs scroll sideways in one line, cards stack, nothing spills off the edge. */
+@media (max-width: 700px) {
+  .client-tabs-row { flex-direction: column; align-items: stretch !important; }
+  .client-tabs-row .tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .client-tabs-row .tabs a { white-space: nowrap; flex: none; }
+  main:has(.lyt-new) .cgrid.pairs { grid-template-columns: minmax(0, 1fr); }
+  main:has(.lyt-new) .cgrid.pairs > .panel { grid-column: auto !important; }
+  main:has(.lyt-new) .row { flex-wrap: wrap; }
+  main:has(.lyt-new) .list li { flex-wrap: wrap; }
+  main:has(.lyt-new) .top { align-items: flex-start; }
+}
