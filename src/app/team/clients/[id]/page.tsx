@@ -117,7 +117,7 @@ export default async function ClientDetail({
   const shoots = await loadShoots(supabase, new Intl.DateTimeFormat("en-CA", { timeZone: agency.timezone }).format(new Date()), client.id);
   // Shared account logins (no passwords) and who last revealed each one.
   const canReveal = isAdmin || client.account_manager_id === userId;
-  const logins = canEdit ? await loadLogins(client.id) : [];
+  const logins = await loadLogins(client.id);
   const { data: revealRows } = logins.length
     ? await createAdminClient().from("client_login_reveals").select("login_id, user_id, revealed_at").eq("client_id", client.id).order("revealed_at", { ascending: false }).limit(200)
     : { data: [] as { login_id: string; user_id: string; revealed_at: string }[] };
@@ -195,7 +195,7 @@ export default async function ClientDetail({
         <span className="lyt-new" hidden />
         {tabs}
       </div>
-      {view === "details" && tab === "portal" && !isAdmin && <p className="readonly">View only. Admins change client details; you can see everything here.</p>}
+      {view === "details" && tab === "portal" && !isAdmin && <p className="readonly">Admins change client details. You can see everything here, and you can add or edit the account logins.</p>}
     </>
   );
 
@@ -685,7 +685,7 @@ export default async function ClientDetail({
         </div>
         )}
 
-        {show("logins") && isAdmin && (
+        {show("logins") && (
           <div className="panel" id="logins" style={place(5)}>
             <div className="sec-head">
               <h2>Logins</h2>
