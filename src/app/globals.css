@@ -224,8 +224,8 @@ select.sel { border: 1px solid var(--line); background: var(--surface); border-r
 .bell-pop { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 60; max-width: min(380px, calc(100vw - 40px)); text-align: left; background: var(--head); color: var(--bg); border: 0; border-radius: 16px; padding: 14px 18px; box-shadow: 0 12px 32px rgba(20, 30, 28, .25); display: grid; gap: 2px; }
 .bell-pop small { color: color-mix(in srgb, var(--bg) 80%, transparent); }
 @media (max-width: 780px) { .bell-panel { left: auto; right: 0; } }
-.logo-box { height: 96px; border: 1.5px dashed var(--line); border-radius: 14px; display: grid; place-items: center; padding: 12px; background: var(--bg); }
-.logo-box img { max-height: 72px; max-width: 100%; object-fit: contain; }
+.logo-box { min-height: 150px; border: 1.5px dashed var(--line); border-radius: 14px; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.logo-box img { max-height: 120px; max-width: 90%; object-fit: contain; }
 .rail-logo { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; place-items: center; }
 .rail-logo img { max-height: 80px; max-width: 100%; object-fit: contain; }
 .client-logo-sm { width: 28px; height: 28px; object-fit: contain; border-radius: 6px; vertical-align: middle; margin-right: 8px; background: var(--surface); }

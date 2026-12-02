@@ -413,14 +413,32 @@ export function InviteTeammateForm({ clients }: { clients: Opt[] }) {
   );
 }
 
-export function ClientInfoForm({ client }: {
+/** "Edit details" on a client's page: the business name, links and accounts, in a pop-up. Admins only. */
+export function EditClientInfo({ client }: { client: Parameters<typeof ClientInfoForm>[0]["client"] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn sm line" onClick={() => setOpen(true)}>Edit details</button>
+      {open && (
+        <Modal title={`Edit ${client.name}`} onClose={() => setOpen(false)} wide>
+          <ClientInfoForm client={client} onSaved={() => setOpen(false)} />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export function ClientInfoForm({ client, onSaved }: {
   client: {
     id: string; name: string; slack_channel_id: string | null; drive_folder_id: string | null; rella_space_url: string | null;
     dubsado_email: string | null; dubsado_project_url: string | null; website: string | null; start_date: string | null;
     services?: string[] | null;
   };
+  /** In a pop-up: close once it's saved. */
+  onSaved?: () => void;
 }) {
   const [state, action, pending] = useActionState(updateClientInfo, {});
+  useEffect(() => { if (state.ok) onSaved?.(); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const f = (id: string, label: string, value: string | null, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div className="field"><label htmlFor={`ci-${id}`}>{label}</label><input className="input" id={`ci-${id}`} name={id} defaultValue={value ?? ""} {...props} /></div>
   );
@@ -805,16 +823,45 @@ export function ContractLinkForm({ clientId, url }: { clientId: string; url: str
   );
 }
 
-export function ClientLogoForm({ agencyId, clientId, logoUrl }: { agencyId: string; clientId: string; logoUrl: string | null }) {
+export function ClientLogoForm({ agencyId, clientId, logoUrl, heading }: { agencyId: string; clientId: string; logoUrl: string | null; heading?: string }) {
   const [url, setUrl] = useState(logoUrl);
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
   const [pending, startTransition] = useTransition();
   return (
     <div style={{ display: "grid", gap: 10 }}>
+      {heading ? (
+        <div className="card-head">
+          <h2>{heading}</h2>
+      <div className="row" style={{ alignItems: "center", flexWrap: "nowrap" }}>
+        <label className="btn sm line" htmlFor={`logo-${clientId}`}>{pending ? "Uploading…" : url ? "Replace logo" : "Upload logo"}</label>
+        <input id={`logo-${clientId}`} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          if (file.size > 5 * 1024 * 1024) return setMsg({ error: "Use an image under 5 MB." });
+          startTransition(async () => {
+            const path = `${agencyId}/${clientId}/logo-${Date.now()}.${file.name.split(".").pop()?.toLowerCase() ?? "png"}`;
+            const { error } = await createClient().storage.from("logos").upload(path, file, { contentType: file.type });
+            if (error) return setMsg({ error: "The logo didn't upload. Try again." });
+            const res = await setClientLogo({ clientId, path });
+            setMsg(res);
+            if (res.ok) setUrl(URL.createObjectURL(file));
+          });
+        }} />
+        {url && (
+          <button type="button" className="linkbtn note" onClick={() => startTransition(async () => {
+            const res = await setClientLogo({ clientId, path: null });
+            setMsg(res);
+            if (res.ok) setUrl(null);
+          })}>Remove</button>
+        )}
+      </div>
+        </div>
+      ) : null}
       <div className="logo-box">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {url ? <img src={url} alt="Client logo" /> : <span className="note">No logo yet</span>}
       </div>
+      {!heading && (
       <div className="row" style={{ alignItems: "center" }}>
         <label className="btn sm line" htmlFor={`logo-${clientId}`}>{pending ? "Uploading…" : url ? "Replace logo" : "Upload logo"}</label>
         <input id={`logo-${clientId}`} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden onChange={(e) => {
@@ -838,6 +885,7 @@ export function ClientLogoForm({ agencyId, clientId, logoUrl }: { agencyId: stri
           })}>Remove</button>
         )}
       </div>
+      )}
       {msg.error && <p className="error">{msg.error}</p>}
       {msg.ok && <p className="flash">{msg.ok}</p>}
       <p className="note">PNG, JPG, SVG or WebP. It shows at the top right of their portal.</p>

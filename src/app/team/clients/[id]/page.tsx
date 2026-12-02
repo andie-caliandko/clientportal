@@ -23,7 +23,7 @@ import { requireTeam } from "@/lib/session";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL, type Calendar, type ClientUser, type Doc, type Message, type Question, type Role, type Step } from "@/lib/types";
 import { archiveClient, deleteBrief, removeClientContact, removeFromClient, replyAsTeam, setAccountManager, setStep } from "../../actions";
-import { AddClientContact, EditContactName, AddTeammate, DriveShareToggle, ResendInviteButton, SendLoginLinkButton, SendQuestionnaire, StartProject, SendSavedInvite, ClientInfoForm, ClientLogoForm, ConfirmButton, ContractLinkForm, CopyButton, DeleteClientButton, EditCalendar, NewTask, SendCalendarForm, UploadDocForm } from "../../TeamForms";
+import { AddClientContact, EditContactName, AddTeammate, ResendInviteButton, SendLoginLinkButton, SendQuestionnaire, StartProject, SendSavedInvite, EditClientInfo, ClientLogoForm, ConfirmButton, ContractLinkForm, CopyButton, DeleteClientButton, EditCalendar, NewTask, SendCalendarForm, UploadDocForm } from "../../TeamForms";
 import { HealthTab } from "./HealthTab";
 import { loadHealth } from "@/lib/healthData";
 import { weekStart } from "@/lib/health";
@@ -568,7 +568,10 @@ export default async function ClientDetail({
 
         {show("info") && (
         <div className="panel" style={place(0, true)}>
-          <h2>Links and accounts</h2>
+          <div className="card-head">
+            <h2>Links and accounts</h2>
+            {isAdmin && <EditClientInfo client={client} />}
+          </div>
           <dl className="info-grid">
             <div><dt>Business</dt><dd>{client.name}</dd></div>
             <div><dt>Account manager</dt><dd>{manager.data?.display_name ?? "Unassigned"}</dd></div>
@@ -576,7 +579,7 @@ export default async function ClientDetail({
             <div><dt>Start date</dt><dd>{client.start_date ? new Date(`${client.start_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : <span className="note">Not set</span>}</dd></div>
             <div><dt>Website</dt><dd>{client.website ? <a href={client.website} target="_blank" rel="noreferrer">{client.website.replace(/^https?:\/\//, "")}</a> : <span className="note">Not set</span>}</dd></div>
             <div><dt>Portal people</dt><dd>{((people.data ?? []) as ClientUser[]).map((x) => `${x.display_name}${x.role === "owner" ? " (owner)" : ""}`).join(" · ") || <span className="note">None yet</span>}</dd></div>
-            <div><dt>Google Drive</dt><dd>{client.drive_folder_id ? <a href={driveFolderUrl(client.drive_folder_id)} target="_blank" rel="noreferrer">Open folder</a> : <span className="note">Not set</span>}{client.drive_shared ? <span className="note"> · shared with them</span> : null}</dd></div>
+            <div><dt>Google Drive</dt><dd>{client.drive_folder_id ? <a href={driveFolderUrl(client.drive_folder_id)} target="_blank" rel="noreferrer">Open folder</a> : <span className="note">Not set</span>}</dd></div>
             <div><dt>Slack channel</dt><dd>{client.slack_channel_id
               ? slackInfo ? <>#{slackInfo.name}{!slackInfo.isMember && <><br /><span className="note">The portal app isn&apos;t in this channel yet. Type /invite @Cali Ko Portal there.</span></>}</> : client.slack_channel_id
               : <span className="note">Not set</span>}</dd></div>
@@ -584,7 +587,6 @@ export default async function ClientDetail({
             <div><dt>Contract</dt><dd>{client.dubsado_project_url ? <a href={client.dubsado_project_url} target="_blank" rel="noreferrer">Open contract</a> : <span className="note">No link yet</span>}</dd></div>
             <div><dt>Dubsado email</dt><dd>{client.dubsado_email ?? <span className="note">Not set</span>}</dd></div>
           </dl>
-          {isAdmin && !client.archived_at && <DriveShareToggle clientId={client.id} shared={!!client.drive_shared} hasFolder={!!client.drive_folder_id} />}
         </div>
         )}
 
@@ -637,13 +639,15 @@ export default async function ClientDetail({
 
         {show("info") && (
         <div className="panel" style={place(6)}>
-          <h2>Client logo</h2>
           {isAdmin ? (
-            <ClientLogoForm agencyId={agency.id} clientId={client.id} logoUrl={logo} />
+            <ClientLogoForm agencyId={agency.id} clientId={client.id} logoUrl={logo} heading="Client logo" />
           ) : (
+            <div style={{ display: "grid", gap: 14 }}>
+            <h2>Client logo</h2>
             <div className="logo-box">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {logo ? <img src={logo} alt="Client logo" /> : <span className="note">No logo yet</span>}
+            </div>
             </div>
           )}
         </div>
@@ -791,13 +795,7 @@ export default async function ClientDetail({
         )}
 
         {show("info") && isAdmin && (
-          <div className="panel" style={place(7)}>
-            <h2>Client info</h2>
-            <ClientInfoForm client={client} />
-          </div>
-        )}
-        {show("info") && isAdmin && (
-        <div className="cgrid pairs" style={{ ...place(9, true) }}>
+        <div style={{ display: "grid", gap: 18, alignContent: "start", ...place(9) }}>
         {!client.archived_at && (
           <div className="panel">
             <div className="card-head">
