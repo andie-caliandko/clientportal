@@ -23,7 +23,7 @@ import { requireTeam } from "@/lib/session";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL, type Calendar, type ClientUser, type Doc, type Message, type Question, type Role, type Step } from "@/lib/types";
 import { archiveClient, deleteBrief, removeClientContact, removeFromClient, replyAsTeam, setAccountManager, setStep } from "../../actions";
-import { AddClientContact, EditContactName, AddTeammate, DriveShareToggle, ResendInviteButton, SendLoginLinkButton, SendQuestionnaire, StartProject, SendSavedInvite, ClientInfoForm, ClientLogoForm, ConfirmButton, ContractLinkForm, CopyButton, DeleteClientForm, EditCalendar, NewTask, SendCalendarForm, UploadDocForm } from "../../TeamForms";
+import { AddClientContact, EditContactName, AddTeammate, DriveShareToggle, ResendInviteButton, SendLoginLinkButton, SendQuestionnaire, StartProject, SendSavedInvite, ClientInfoForm, ClientLogoForm, ConfirmButton, ContractLinkForm, CopyButton, DeleteClientButton, EditCalendar, NewTask, SendCalendarForm, UploadDocForm } from "../../TeamForms";
 import { HealthTab } from "./HealthTab";
 import { loadHealth } from "@/lib/healthData";
 import { weekStart } from "@/lib/health";
@@ -366,9 +366,12 @@ export default async function ClientDetail({
       <div className={`cgrid pairs ${view === "details" ? "details-grid" : "portal-grid"}`}>
       {show("tasks") && (
       <div className="panel" style={pplace(5)}>
-        <div>
-          <p className="eyebrow">Internal · the client never sees this</p>
-          <h2 style={{ marginTop: 4 }}>Project briefs</h2>
+        <div className="card-head">
+          <div>
+            <p className="eyebrow">Internal · the client never sees this</p>
+            <h2 style={{ marginTop: 4 }}>Project briefs</h2>
+          </div>
+          {canEdit && <BriefForm agencyId={agency.id} clientId={client.id} />}
         </div>
         {briefs.length > 0 && (
           <div className="templates">
@@ -401,13 +404,18 @@ export default async function ClientDetail({
           </div>
         )}
         {!briefs.length && <p className="note">No briefs yet. Add the first one for {client.name}.</p>}
-        {canEdit && <BriefForm agencyId={agency.id} clientId={client.id} />}
       </div>
       )}
 
       {show("tasks") && (
       <div className="panel" style={pplace(3)}>
-        <h2>Calls</h2>
+        <div className="card-head">
+          <h2>Calls</h2>
+          {canEdit && (
+          <CallActions clientId={client.id} hosts={hosts} defaultHost={defaultHost} from={plusDays(1)} to={plusDays(14)}
+            contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
+        )}
+        </div>
         {calls.length > 0 && (
           <ul className="list">
             {calls.map((c) => (
@@ -441,16 +449,18 @@ export default async function ClientDetail({
             ))}
           </ul>
         )}
-        {canEdit && (
-          <CallActions clientId={client.id} hosts={hosts} defaultHost={defaultHost} from={plusDays(1)} to={plusDays(14)}
-            contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
-        )}
       </div>
       )}
 
         {view === "details" && (
           <div className="panel pin-last" style={place(2)}>
-            <h2>Questionnaires</h2>
+            <div className="card-head">
+              <h2>Questionnaires</h2>
+              {isAdmin && (
+              <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
+                contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
+            )}
+            </div>
           <ul className="list">
               {formRows.map((r) => (
                 <li key={r.form}>
@@ -464,10 +474,6 @@ export default async function ClientDetail({
               ))}
               {!formRows.length && <li className="note">None sent yet.</li>}
             </ul>
-            {isAdmin && (
-              <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
-                contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
-            )}
           </div>
         )}
         {show("calendars") && (
@@ -516,7 +522,13 @@ export default async function ClientDetail({
 
         {show("onboarding") && (
         <div className="panel pin-last" style={place(1, false, 2)}>
-          <h2>Onboarding</h2>
+          <div className="card-head">
+            <h2>Onboarding</h2>
+            {isAdmin && !client.archived_at && (
+            <StartProject clientId={client.id} templates={agency.project_tasks ?? {}} am={client.account_manager_id} me={userId}
+              people={members.filter((m) => m.role === "admin" || m.user_id === client.account_manager_id || (teamRows.data ?? []).some((t) => t.user_id === m.user_id))} />
+          )}
+          </div>
           {view && (() => {
             const live = ((steps.data ?? []) as Step[]).filter((x) => !removed.has(x.id));
             const n = live.filter((x) => done.has(x.id)).length;
@@ -551,10 +563,6 @@ export default async function ClientDetail({
             ))}
           </ul>
           {isAdmin ? <ContractLinkForm clientId={client.id} url={client.dubsado_project_url} /> : null}
-          {isAdmin && !client.archived_at && (
-            <StartProject clientId={client.id} templates={agency.project_tasks ?? {}} am={client.account_manager_id} me={userId}
-              people={members.filter((m) => m.role === "admin" || m.user_id === client.account_manager_id || (teamRows.data ?? []).some((t) => t.user_id === m.user_id))} />
-          )}
         </div>
         )}
 
@@ -582,7 +590,10 @@ export default async function ClientDetail({
 
         {show("onboarding") && (
         <div className="panel pin-last" style={place(3)}>
-          <h2>People on their portal</h2>
+          <div className="card-head">
+            <h2>People on their portal</h2>
+            {isAdmin ? <AddClientContact clientId={client.id} full={(people.data?.length ?? 0) >= 2} /> : (people.data?.length ?? 0) >= 2 && <span className="note">2 of 2 client seats used</span>}
+          </div>
           {!(people.data ?? []).length && client.contact_email && isAdmin && !client.archived_at && (
             <SendSavedInvite clientId={client.id} name={client.contact_name ?? client.contact_email} email={client.contact_email} />
           )}
@@ -621,7 +632,6 @@ export default async function ClientDetail({
               </li>
             ))}
           </ul>
-          {isAdmin ? <AddClientContact clientId={client.id} full={(people.data?.length ?? 0) >= 2} /> : (people.data?.length ?? 0) >= 2 && <p className="note">2 of 2 client seats used.</p>}
         </div>
         )}
 
@@ -721,7 +731,10 @@ export default async function ClientDetail({
 
         {show("info") && (
         <div className="panel" style={place(8)}>
-          <h2>Team on this account</h2>
+          <div className="card-head">
+            <h2>Team on this account</h2>
+            {isAdmin && !client.archived_at && <AddTeammate clientId={client.id} clientName={client.name} existing={addable} />}
+          </div>
           <p className="note">Everyone listed here shows in the client&apos;s Members panel. Admins aren&apos;t shown to clients, and can open every account.</p>
           <ul className="list">
             {accountTeam.map((m) => (
@@ -773,7 +786,6 @@ export default async function ClientDetail({
               </ul>
             </>
           )}
-          {isAdmin && !client.archived_at && <AddTeammate clientId={client.id} clientName={client.name} existing={addable} />}
           {client.archived_at && <p className="note">This client is archived, so no one new can be added. Restore them to change their team.</p>}
         </div>
         )}
@@ -788,19 +800,23 @@ export default async function ClientDetail({
         <div className="cgrid pairs" style={{ ...place(9, true) }}>
         {!client.archived_at && (
           <div className="panel">
-            <h2>Archive client</h2>
-            <p className="note">For clients whose term has ended. Reminders stop right away. They get an email and have 30 days to download anything from their portal, then their logins are removed. Nothing on your side is deleted, and you can restore them any time.</p>
-            <form action={archiveClient}>
+            <div className="card-head">
+              <h2>Archive client</h2>
+              <form action={archiveClient}>
               <input type="hidden" name="client" value={client.id} />
               <input type="hidden" name="archive" value="1" />
               <ConfirmButton label="Archive client" confirmLabel={`Archive ${client.name}?`} />
             </form>
+            </div>
+            <p className="note">For clients whose term has ended. Reminders stop right away. They get an email and have 30 days to download anything from their portal, then their logins are removed. Nothing on your side is deleted, and you can restore them any time.</p>
           </div>
         )}
           <div className="panel">
-            <h2>Delete client</h2>
-            <p className="note">Removes their portal and everything in it.</p>
-            <DeleteClientForm clientId={client.id} name={client.name} />
+            <div className="card-head">
+              <h2>Delete client</h2>
+              <DeleteClientButton clientId={client.id} name={client.name} />
+            </div>
+            <p className="note">Removes their portal and everything in it. You&apos;ll be asked to type their name to confirm.</p>
           </div>
         </div>
         )}

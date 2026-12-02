@@ -443,6 +443,21 @@ export function ClientInfoForm({ client }: {
   );
 }
 
+/** Delete client, as a button: the type-their-name confirmation opens in a pop-up. */
+export function DeleteClientButton({ clientId, name }: { clientId: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn sm line" style={{ color: "var(--crit)" }} onClick={() => setOpen(true)}>Delete client</button>
+      {open && (
+        <Modal title={`Delete ${name}?`} onClose={() => setOpen(false)}>
+          <DeleteClientForm clientId={clientId} name={name} />
+        </Modal>
+      )}
+    </>
+  );
+}
+
 export function DeleteClientForm({ clientId, name }: { clientId: string; name: string }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(deleteClient, {});

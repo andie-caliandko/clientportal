@@ -1635,8 +1635,6 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 /* Client page grids. Portal: cards keep their own height. Client details: pairs match, and buttons sit at the bottom. */
 .cgrid.pairs.portal-grid { align-items: start; }
 .cgrid.pairs.details-grid { align-items: stretch; grid-auto-flow: row dense; }
-.panel.pin-last { display: flex; flex-direction: column; }
-.panel.pin-last > :last-child { margin-top: auto; }
 /* Links and accounts: their key details in an even grid. */
 .info-grid { margin: 0; align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px 28px; }
 .info-grid > div { display: grid; gap: 3px; align-content: start; }
@@ -1644,3 +1642,8 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 .info-grid dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 /* Client page tasks: one tidy column of cards in each box. */
 .client-task-list { grid-template-columns: minmax(0, 1fr) !important; gap: 10px; }
+
+/* A card's main action sits in its top-right corner, in line with the heading. */
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.card-head > h2 { margin: 0; }
+.card-head > :not(h2) { flex: none; }
