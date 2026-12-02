@@ -7,21 +7,27 @@ import { getDueDates, googleStatus, isPersonalCalendar } from "@/lib/google";
 import { describeDueDates, monthKey, weekOfMonth, weekRange } from "@/lib/rhythm";
 import { RhythmPanel } from "./RhythmPanel";
 import { ApprovalCard, TaskCard } from "./TaskCard";
-import { FilterStat, FilterTabs, TaskFilterRoot, WhoSelect } from "./TaskFilter";
+import { WhoSelect } from "./TaskFilter";
+import { AutoRefresh } from "./AutoRefresh";
 import { DragBoard, DragCard, DropColumn } from "./DragBoard";
 import { NewTask } from "./TeamForms";
 import { isClientFacing, isOldApprovalReminder } from "@/lib/tasks";
 
-const COLUMNS = [
-  { key: "todo", label: "To do" },
-  { key: "doing", label: "In progress" },
-  { key: "waiting", label: "Waiting on client" },
+// The board sorts itself by date: tasks move left as their due date gets closer.
+const LANES = [
+  { key: "recent", label: "Recently Assigned", empty: "Nothing new in the last two days." },
+  { key: "overdue", label: "Overdue", empty: "Nothing overdue. Nice." },
+  { key: "today", label: "Due Today", empty: "Nothing due today." },
+  { key: "week", label: "Next 7 Days", empty: "Nothing due this week." },
+  { key: "later", label: "Due Later", empty: "Nothing further out." },
+  { key: "waiting", label: "Waiting On Client", empty: "Nothing waiting on clients." },
 ] as const;
+type Lane = (typeof LANES)[number]["key"];
 
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ who?: string; due?: string }> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
   const { agency, userId, member } = await requireTeam();
   const canEdit = member.role !== "creator";
-  const { who: whoParam, due: dueFilter = "all" } = await searchParams;
+  const { who: whoParam } = await searchParams;
   // Admins start on everyone's tasks and can narrow to one person (or their own); everyone else sees their own.
   const who = member.role === "admin" ? whoParam || "all" : "me";
   const supabase = await createClient();
@@ -77,22 +83,21 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const overdue = (t: Task) => !!t.due_at && new Date(t.due_at).getTime() < now;
   const isToday = (t: Task) => !!t.due_at && !overdue(t) && dayOf(new Date(t.due_at)) === todayKey;
   const inWeek = (t: Task) => !!t.due_at && dayOf(new Date(t.due_at)) <= weekEnd;
-  const dueToday = forWho.filter(isToday).length;
-  const FILTERS: Record<string, { label: string; test: (t: Task) => boolean }> = {
-    all: { label: "All", test: () => true },
-    overdue: { label: "Overdue", test: overdue },
-    today: { label: "Due today", test: isToday },
-    week: { label: "Due in the next 7 days", test: inWeek },
+  // Which lane a task sits in. Waiting on the client wins, then lateness, then new, then the date.
+  const twoDaysAgo = now - 2 * 86_400_000;
+  const laneOf = (t: Task): Lane => {
+    if (t.status === "waiting" || isClientFacing(t)) return "waiting";
+    if (overdue(t)) return "overdue";
+    if (isToday(t)) return "today";
+    if (Date.parse(t.created_at) >= twoDaysAgo) return "recent";
+    if (inWeek(t)) return "week";
+    return "later";
   };
-  const filter = FILTERS[dueFilter] ? dueFilter : "all";
-  // Overdue first, then soonest due, then no date. The due filter runs in the browser (see TaskFilter).
-  const list = [...forWho].sort((a, b) => (a.due_at ?? "9999").localeCompare(b.due_at ?? "9999"));
-  const tagsFor = (t: { due_at: string | null }) => {
-    const x = t as Task;
-    return ["all", ...(["overdue", "today", "week"] as const).filter((k) => FILTERS[k].test(x))].join(" ");
-  };
-  const counts = (items: { due_at: string | null }[]) => Object.fromEntries(Object.keys(FILTERS).map((k) => [k, items.filter((t) => FILTERS[k].test(t as Task)).length]));
-
+  const byDue = (a: Task, b: Task) => (a.due_at ?? "9999").localeCompare(b.due_at ?? "9999");
+  const lanes = Object.fromEntries(LANES.map((l) => [l.key, [] as Task[]])) as Record<Lane, Task[]>;
+  for (const t of forWho) lanes[laneOf(t)].push(t);
+  for (const k of Object.keys(lanes) as Lane[]) lanes[k].sort(k === "recent" ? (a, b) => b.created_at.localeCompare(a.created_at) : byDue);
+  const approvals = pendingCals.filter((c) => c.client_id in clientName);
 
   return (
     <section style={{ display: "grid", gap: 22 }}>
@@ -114,52 +119,39 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         checks={rhythmChecks} canEdit
         dueDates={describeDueDates(dueEvents, agency.timezone)} calendarName={google.calendarId && !isPersonalCalendar(google.calendarId) ? google.calendarName : null} />
 
-      <TaskFilterRoot initial={filter}>
       <div className="stats">
-        <FilterStat filter="today" className={dueToday ? "warn" : ""}><b>{dueToday}</b><span>Due today</span></FilterStat>
-        <FilterStat filter="overdue" className={forWho.some(overdue) ? "crit" : ""}><b>{forWho.filter(overdue).length}</b><span>Overdue</span></FilterStat>
-        <FilterStat filter="all" className="warn"><b>{forWho.filter(isClientFacing).length}</b><span>Waiting on clients</span></FilterStat>
-        <FilterStat filter="all" className=""><b>{openApprovals ?? 0}</b><span>Content approvals open</span></FilterStat>
+        <a className={`stat ${lanes.today.length ? "warn" : ""}`} href="#lane-today"><b>{lanes.today.length}</b><span>Due today</span></a>
+        <a className={`stat ${lanes.overdue.length ? "crit" : ""}`} href="#lane-overdue"><b>{lanes.overdue.length}</b><span>Overdue</span></a>
+        <a className="stat" href="#lane-waiting"><b>{lanes.waiting.length}</b><span>Waiting on clients</span></a>
+        <a className="stat" href="#lane-waiting"><b>{openApprovals ?? 0}</b><span>Content approvals open</span></a>
       </div>
 
-      <div className="task-bar">
-        {canEdit ? <NewTask clients={clients ?? []} people={people} /> : <p className="note">You have view-only access. You can see tasks on your clients but can&apos;t change them.</p>}
-        <FilterTabs options={Object.entries(FILTERS).map(([key, f]) => {
-          const n = forWho.filter(f.test).length;
-          return { key, label: f.label, count: key === "all" ? undefined : n, alert: key === "overdue" && n > 0 };
-        })} />
-      </div>
-
-      {/* Links and tiles that filter the board land here, so the filtered cards are in view. */}
+      {!canEdit && <p className="note">You have view-only access. You can see tasks on your clients but can&apos;t change them.</p>}
       <div id="board" style={{ scrollMarginTop: 16 }} />
-      {canEdit && <p className="note">Drag a card to another column to change its status, or onto Done to finish it.</p>}
-      <DragBoard enabled={canEdit}>
-        {COLUMNS.map((col) => {
-          const items = list.filter((t) => t.status === col.key);
-          // Content calendars waiting for approval sit with the other things waiting on clients.
-          const approvals = col.key === "waiting" ? pendingCals.filter((c) => c.client_id in clientName) : [];
+      <p className="note lanes-hint">The board sorts itself by due date and updates on its own. Slide sideways to see every column.{canEdit && " Check a task off to finish it, or drag it to Waiting On Client."}</p>
+      <AutoRefresh />
+      <DragBoard enabled={canEdit} className="lanes">
+        {LANES.map((lane) => {
+          const items = lanes[lane.key];
+          const cals = lane.key === "waiting" ? approvals : [];
+          const n = items.length + cals.length;
           return (
-            <DropColumn status={col.key} key={col.key}>
-              <h2>{col.label}{Object.entries(counts([...items, ...approvals])).map(([k, n]) => <span key={k} data-count-for={k}>{n}</span>)}</h2>
-              {approvals.map((c) => (
-                <div key={c.id} data-due={tagsFor(c)}>
-                  <ApprovalCard cal={c} clientName={clientName[c.client_id]} timeZone={agency.timezone} canEdit={canEdit} />
-                </div>
+            <DropColumn status={lane.key === "waiting" ? "waiting" : "todo"} key={lane.key} id={`lane-${lane.key}`} className={`lane lane-${lane.key}`}>
+              <h2>{lane.label}<span>{n}</span></h2>
+              {cals.map((c) => (
+                <ApprovalCard key={c.id} cal={c} clientName={clientName[c.client_id]} timeZone={agency.timezone} canEdit={canEdit} />
               ))}
               {items.map((t) => (
-                <DragCard id={t.id} key={t.id} tags={tagsFor(t)}>
-                  <TaskCard task={t} clientName={t.client_id ? clientName[t.client_id] : undefined} 
+                <DragCard id={t.id} key={t.id}>
+                  <TaskCard task={t} clientName={t.client_id ? clientName[t.client_id] : undefined}
                     personName={(id) => names.get(id)} colorOf={(id) => colors.get(id)} timeZone={agency.timezone} canEdit={canEdit} />
                 </DragCard>
               ))}
-              {Object.entries(counts([...items, ...approvals])).filter(([, n]) => !n).map(([k]) => (
-                <p key={k} className="note" data-empty-for={k} style={{ padding: 6 }}>{k === "all" ? "Nothing here." : "Nothing matches this filter."}</p>
-              ))}
+              {!n && <p className="note lane-empty">{lane.empty}</p>}
             </DropColumn>
           );
         })}
       </DragBoard>
-      </TaskFilterRoot>
     </section>
   );
 }

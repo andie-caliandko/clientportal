@@ -60,6 +60,7 @@ export function TaskCard({ task: t, clientName, showClientChip = true, personNam
         <Link className="task-link" href={`/team/tasks/${t.id}`} scroll={false}>{t.title}</Link>
         <div className="t-meta">
           {showClientChip && clientName && <span className={`t-client ${clientFacing ? "waiting" : ""}`}>{clientName}</span>}
+          {t.status === "doing" && <span className="t-doing">In progress</span>}
           {clientFacing && <span className="t-flag">{clientPerson ? "Client task" : "Waiting on client"}</span>}
           {repeat && <span className="t-repeat" title={`Repeats: ${repeat}`}>↻ {repeat}</span>}
           {t.note && <span className="t-has-note" title="Has notes" aria-label="Has notes">≡</span>}
