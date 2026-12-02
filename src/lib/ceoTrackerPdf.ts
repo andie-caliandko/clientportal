@@ -7,7 +7,9 @@ import {
 } from "./ceoTracker";
 import { pdfBrand, titleCase, type PdfBrand } from "./pdfBrand";
 
-type Month = { month: string; data: MonthData; daily: Daily; s: MonthSummary };
+/** One of the owner's own goals for the month. */
+type PdfGoal = { title: string; target: number | null; progress: number; done: boolean };
+type Month = { month: string; data: MonthData; daily: Daily; s: MonthSummary; goals?: PdfGoal[] };
 const RATING = { green: rgb(0.24, 0.6, 0.38), yellow: rgb(0.9, 0.68, 0.15), red: rgb(0.8, 0.27, 0.24) };
 
 /** A writer that flows text down letter pages, starting a new page when one fills up. */
@@ -24,7 +26,7 @@ function writer(doc: PDFDocument, b: PdfBrand, size: [number, number]) {
   const para = (s: string, font: PDFFont, sz: number, x = M, width = w.width) => {
     for (const line of wrap(pdfSafe(s, font), font, sz, width)) { room(sz + 4); text(line, x, w.y - sz, font, sz); w.y -= sz + 4; }
   };
-  const heading = (s: string) => { room(40); w.y -= 10; text(titleCase(s), M, w.y - 16, b.heading, 16); w.y -= 22; w.page.drawLine({ start: { x: M, y: w.y }, end: { x: W - M, y: w.y }, thickness: 0.5, color: b.line }); w.y -= 8; };
+  const heading = (s: string) => { room(56); w.y -= 24; text(titleCase(s), M, w.y - 16, b.heading, 16); w.y -= 22; w.page.drawLine({ start: { x: M, y: w.y }, end: { x: W - M, y: w.y }, thickness: 0.5, color: b.line }); w.y -= 8; };
   /** Label and value pairs in `cols` columns. */
   const pairs = (items: [string, string][], cols = 2) => {
     const colW = w.width / cols, sz = 9.5, rowH = 16;
@@ -53,6 +55,7 @@ function writer(doc: PDFDocument, b: PdfBrand, size: [number, number]) {
       });
       w.y -= rowH;
     };
+    w.y -= 8; // a little air above the tinted header stripe
     drawRow(head, b.label, true);
     rows.forEach((r, i) => drawRow(r, i === rows.length - 1 && r[0] === "Total" ? b.label : b.body, false));
     w.y -= 4;
@@ -80,6 +83,25 @@ function monthPages(doc: PDFDocument, b: PdfBrand, agency: string, m: Month) {
   heading("Revenue");
   pairs([["Goal monthly revenue", fmtMoney(s.goal)], ["Starting monthly revenue", fmtMoney(s.starting)], ["New revenue needed", fmtMoney(s.newNeeded)],
     ["Projected (retainers)", fmtMoney(s.projected)], ["Actual ending revenue", fmtMoney(s.ending)], ["Profit margin", fmtPct(s.margin)]]);
+
+  if (m.goals?.length) {
+    heading("Your goals");
+    const met = (g: PdfGoal) => g.done || (!!g.target && g.progress >= g.target);
+    const over = m.month < new Date().toISOString().slice(0, 7);
+    text(`${m.goals.filter(met).length} of ${m.goals.length} ${over ? "met" : "done so far"}`, w.M, w.y - 10, b.body, 9.5, b.line);
+    w.y -= 18;
+    for (const g of m.goals) {
+      if (w.y - 18 < w.M) { w.page = doc.addPage([612, 792]); w.y = 792 - w.M; }
+      const ok = met(g);
+      if (ok) w.page.drawCircle({ x: w.M + 5, y: w.y - 7, size: 4.5, color: RATING.green });
+      else w.page.drawCircle({ x: w.M + 5, y: w.y - 7, size: 4.5, borderColor: over ? RATING.red : b.line, borderWidth: 1 });
+      text(fitText(g.title, b.body, 9.5, w.width * 0.6), w.M + 16, w.y - 10.5, b.body, 9.5);
+      const status = `${g.target ? `${fmtNum(g.progress, 0)} / ${fmtNum(g.target, 0)}   ` : ""}${ok ? "Met" : over ? "Not met" : "In progress"}`;
+      const safe = pdfSafe(status, b.label);
+      w.page.drawText(safe, { x: w.W - w.M - b.label.widthOfTextAtSize(safe, 9), y: w.y - 10.5, size: 9, font: b.label, color: ok ? RATING.green : over ? RATING.red : b.ink });
+      w.y -= 18;
+    }
+  }
 
   heading("What you can pay yourself");
   pairs([["Income", fmtMoney(s.incomeTotal)], ["Paid so far", fmtMoney(s.paid)], ["Team pay", fmtMoney(s.salary)], ["Expenses (OPEX)", fmtMoney(s.opex)],
