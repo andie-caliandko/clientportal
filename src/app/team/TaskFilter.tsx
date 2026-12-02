@@ -50,7 +50,11 @@ export function FilterTabs({ options }: { options: { key: string; label: string;
 export function FilterStat({ filter, className, children }: { filter: string; className: string; children: React.ReactNode }) {
   const ctx = useContext(Ctx)!;
   return (
-    <button type="button" className={`stat ${className}`} aria-pressed={ctx.filter === filter} onClick={() => ctx.set(ctx.filter === filter ? "all" : filter)}>
+    <button type="button" className={`stat ${className}`} aria-pressed={filter !== "all" && ctx.filter === filter} onClick={() => {
+      ctx.set(filter === "all" ? "all" : ctx.filter === filter ? "all" : filter);
+      // Show the filtered board, which sits below the monthly rhythm.
+      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("board")?.scrollIntoView({ behavior: "smooth", block: "start" })));
+    }}>
       {children}
     </button>
   );

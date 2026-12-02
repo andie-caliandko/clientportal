@@ -118,8 +118,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <div className="stats">
         <FilterStat filter="today" className={dueToday ? "warn" : ""}><b>{dueToday}</b><span>Due today</span></FilterStat>
         <FilterStat filter="overdue" className={forWho.some(overdue) ? "crit" : ""}><b>{forWho.filter(overdue).length}</b><span>Overdue</span></FilterStat>
-        <div className="stat warn"><b>{forWho.filter(isClientFacing).length}</b><span>Waiting on clients</span></div>
-        <div className="stat"><b>{openApprovals ?? 0}</b><span>Content approvals open</span></div>
+        <FilterStat filter="all" className="warn"><b>{forWho.filter(isClientFacing).length}</b><span>Waiting on clients</span></FilterStat>
+        <FilterStat filter="all" className=""><b>{openApprovals ?? 0}</b><span>Content approvals open</span></FilterStat>
       </div>
 
       <div className="task-bar">
@@ -130,6 +130,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         })} />
       </div>
 
+      {/* Links and tiles that filter the board land here, so the filtered cards are in view. */}
+      <div id="board" style={{ scrollMarginTop: 16 }} />
       {canEdit && <p className="note">Drag a card to another column to change its status, or onto Done to finish it.</p>}
       <DragBoard enabled={canEdit}>
         {COLUMNS.map((col) => {

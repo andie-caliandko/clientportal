@@ -51,7 +51,7 @@ export default async function Dashboard() {
   const myShoots = (shoots ?? []).filter((s) => (s.clients as unknown as { account_manager_id: string | null }).account_manager_id === userId);
 
   // The admin "Show" picker on Tasks starts on Everyone, so links from here ask for their own tasks.
-  const tasksLink = (due?: string) => `/team?${new URLSearchParams({ ...(member.role === "admin" ? { who: "me" } : {}), ...(due ? { due } : {}) })}`;
+  const tasksLink = (due?: string) => `/team?${new URLSearchParams({ ...(member.role === "admin" ? { who: "me" } : {}), ...(due ? { due } : {}) })}#board`;
   const calFor = (cid: string) => (cals ?? []).find((c) => c.client_id === cid && c.month.slice(0, 7) === month);
   const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: tz, weekday: "short" });
   const monthName = new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" });
