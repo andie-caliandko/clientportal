@@ -1638,8 +1638,8 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 .panel.pin-last { display: flex; flex-direction: column; }
 .panel.pin-last > :last-child { margin-top: auto; }
 /* Links and accounts: their key details in an even grid. */
-.info-grid { margin: 0; align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 22px; }
-.info-grid > div { display: grid; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); align-content: start; }
+.info-grid { margin: 0; align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px 28px; }
+.info-grid > div { display: grid; gap: 3px; align-content: start; }
 .info-grid dt { font-family: var(--label); font-weight: 500; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
 .info-grid dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 /* Client page tasks: one tidy column of cards in each box. */
