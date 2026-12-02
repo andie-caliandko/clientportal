@@ -1782,3 +1782,28 @@ h1, h2, h3, h4, h5, h6, legend, th, summary, [role="tab"], .nav a, .tabs a, .tab
 .tdet .sel.tdet-plain:hover, .tdet .tdet-plain:hover { border-color: var(--line); }
 .tdet .sel.tdet-plain:focus, .tdet .tdet-plain:focus { border-color: var(--head); }
 .tdet .sel.tdet-section { width: auto; }
+
+/* Dropdowns everywhere: our own chevron instead of the browser's, a soft pill when it sits in a toolbar. */
+:root { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23364E4A' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E"); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23D0E1DD' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E"); } }
+:root[data-theme="dark"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23D0E1DD' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E"); }
+select.sel, main select.sel, main:has(.lyt-new) select.sel {
+  appearance: none; -webkit-appearance: none;
+  background-image: var(--chevron); background-repeat: no-repeat; background-position: right .85em center; background-size: 12px;
+  padding-right: 2.3em; cursor: pointer; text-overflow: ellipsis;
+}
+/* Toolbar pickers (not inside a form field), like "Show tasks for": compact and rounded. */
+main select.sel:not(.field select):not(.tdet select), main:has(.lyt-new) select.sel:not(.field select):not(.tdet select) {
+  font-size: .9rem; font-weight: 500; color: var(--head); padding: .5em 2.3em .5em 1em; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); background-color: var(--surface);
+  box-shadow: 0 1px 2px rgb(30 35 30 / .05), 0 2px 8px rgb(30 35 30 / .04); transition: border-color .15s, box-shadow .15s;
+}
+main select.sel:not(.field select):not(.tdet select):hover { border-color: color-mix(in srgb, var(--head) 30%, var(--line)); box-shadow: 0 2px 4px rgb(30 35 30 / .07), 0 6px 16px rgb(30 35 30 / .06); }
+main select.sel:not(.field select):not(.tdet select):focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sage) 70%, transparent); }
+/* In the task pop-up: no chevron until you hover, so the rows read like text. */
+.tdet select.tdet-plain { background-image: none; padding-right: .6em; }
+.tdet select.tdet-plain:hover, .tdet select.tdet-plain:focus { background-image: var(--chevron); padding-right: 2.3em; }
+.tdet select.tdet-section { border-radius: 999px; padding: .45em 2.3em .45em 1em; font-weight: 500; }
+
+/* Mark Complete: a light green on hover, a touch deeper once done. */
+.mark-complete:hover, .mark-complete:focus-visible { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
