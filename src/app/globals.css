@@ -1661,3 +1661,37 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 
 /* Headings, menus and tabs: Each Word Capitalized ("Daily Engagement"). */
 h1, h2, h3, h4, h5, h6, legend, th, summary, [role="tab"], .nav a, .tabs a, .tabs button, .view-toggle a, .stat span { text-transform: capitalize; }
+
+/* Task rows: slim, like a list app. Done circle, title, client; who and when on the right. Click opens the pop-up. */
+.task.t-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; }
+.board .col { gap: 6px; }
+.t-main { display: grid; gap: 3px; min-width: 0; }
+.t-row .task-link { font-weight: 500; font-size: .92rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.t-row .task-link::after { border-radius: 10px; }
+.t-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .74rem; color: var(--ink-2); }
+.t-meta:empty { display: none; }
+.t-client { font-weight: 600; color: var(--head); position: relative; z-index: 1; text-decoration: none; }
+.t-client.waiting { color: var(--accent); }
+.t-flag { padding: .05em .5em; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .68rem; }
+.t-repeat, .t-has-note { color: var(--ink-2); }
+.t-side { display: flex; align-items: center; gap: 8px; }
+.t-avatar { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: .66rem; font-weight: 600; letter-spacing: .02em; background: var(--soft); color: var(--head); flex: none; }
+.t-avatar.empty { background: transparent; border: 1.5px dashed var(--line); }
+.t-avatar.client { background: var(--accent-soft); color: var(--accent); }
+.t-avatar.who-0 { background: var(--who-0); color: var(--who-0-ink); } .t-avatar.who-1 { background: var(--who-1); color: var(--who-1-ink); }
+.t-avatar.who-2 { background: var(--who-2); color: var(--who-2-ink); } .t-avatar.who-3 { background: var(--who-3); color: var(--who-3-ink); }
+.t-avatar.who-4 { background: var(--who-4); color: var(--who-4-ink); } .t-avatar.who-5 { background: var(--who-5); color: var(--who-5-ink); }
+.t-avatar.who-6 { background: var(--who-6); color: var(--who-6-ink); } .t-avatar.who-7 { background: var(--who-7); color: var(--who-7-ink); }
+.t-due { font-size: .76rem; color: var(--ink-2); min-width: 4.6em; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.t-due.crit { color: var(--crit); font-weight: 600; }
+.t-due.warn { color: var(--warn); font-weight: 600; }
+.t-check-form { display: contents; }
+.t-check { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--ink-2) 55%, transparent); background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer; color: transparent; font-size: .7rem; line-height: 1; transition: background .15s, border-color .15s, color .15s; }
+.t-check:hover, .t-check:focus-visible { border-color: var(--ok); color: var(--ok); }
+.t-check.checked { background: var(--ok); border-color: var(--ok); color: #fff; }
+.t-check.off { cursor: default; opacity: .4; }
+/* Late or due today: the date says it in color; the row itself stays calm. */
+.task.t-row.overdue, .task.t-row.due-today { border-color: var(--line); background: var(--surface); box-shadow: none; }
+.task.t-row.overdue .task-link { color: inherit; }
+.task.t-row.client-task { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.client-task-list .task.t-row { padding: 8px 10px; }

@@ -33,3 +33,25 @@ export function TaskMoves({ id, moves }: { id: string; moves: { to: string; labe
     </div>
   );
 }
+
+/** The round check on a task row: one click marks it done and hides the row while it saves. */
+export function TaskCheck({ id, title, forClient }: { id: string; title: string; forClient?: boolean }) {
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const label = forClient ? `Mark “${title}” done for them` : `Mark “${title}” done`;
+  return (
+    <button type="button" className="t-check" title={forClient ? "Mark done for them" : "Mark done"} aria-label={label} onClick={(e) => {
+      const row = (e.currentTarget.closest("[draggable]") ?? e.currentTarget.closest("article.task")) as HTMLElement | null;
+      e.currentTarget.classList.add("checked");
+      setTimeout(() => { if (row) row.hidden = true; }, 250);
+      startTransition(async () => {
+        try {
+          await setTaskStatus(id, "done");
+        } catch {
+          if (row) row.hidden = false;
+        }
+        router.refresh();
+      });
+    }}><span aria-hidden="true">✓</span></button>
+  );
+}

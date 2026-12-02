@@ -1,16 +1,35 @@
 import Link from "next/link";
 import type { Task } from "@/lib/types";
 import { markCalendarApproved } from "./actions";
-import { TaskMoves } from "./TaskMoves";
+import { TaskCheck } from "./TaskMoves";
 import { repeatLabel } from "@/lib/recurring";
 import { isClientFacing } from "@/lib/tasks";
 
-const MOVES: Record<string, { to: string; label: string }[]> = {
-  todo: [{ to: "doing", label: "Start" }, { to: "done", label: "Done" }],
-  doing: [{ to: "waiting", label: "Waiting" }, { to: "done", label: "Done" }],
-  waiting: [{ to: "doing", label: "Back to in progress" }, { to: "done", label: "Done" }],
-};
+/** "Today", "Tomorrow", a weekday this week, otherwise "Dec 9". */
+export function shortDue(iso: string, timeZone: string) {
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
+  const today = day(new Date());
+  const d = day(new Date(iso));
+  const days = Math.round((Date.parse(`${d}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  if (days > 1 && days < 7) return new Date(iso).toLocaleDateString("en-US", { timeZone, weekday: "long" });
+  return new Date(iso).toLocaleDateString("en-US", { timeZone, month: "short", day: "numeric" });
+}
 
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+
+/** A person's initials in a small circle; a dashed empty circle when no one is on it. */
+function Avatar({ name, cls }: { name: string | null; cls: string }) {
+  if (!name) return <span className="t-avatar empty" title="Unassigned" aria-label="Unassigned" />;
+  return <span className={`t-avatar ${cls}`} title={name} aria-label={`Assigned to ${name}`}>{initials(name)}</span>;
+}
+
+/**
+ * One task as a slim row: done circle, title, client, who it's on and when it's due.
+ * Clicking it opens the task in a pop-up with the notes and everything else.
+ */
 export function TaskCard({ task: t, clientName, showClientChip = true, personName, colorOf, timeZone, canEdit }: {
   task: Task;
   clientName?: string;
@@ -25,38 +44,33 @@ export function TaskCard({ task: t, clientName, showClientChip = true, personNam
   const overdue = !!t.due_at && new Date(t.due_at).getTime() < Date.now();
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
   const dueToday = !!t.due_at && !overdue && day(new Date(t.due_at)) === day(new Date());
-  const due = t.due_at
-    ? new Date(t.due_at).toLocaleString("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" })
-    : null;
-  const client = t.client_assignee_id ? personName(t.client_assignee_id) : null;
+  const clientPerson = t.client_assignee_id ? personName(t.client_assignee_id) ?? "Client" : null;
   // Client-facing: assigned to a client contact, or the team is waiting on the client.
   const clientFacing = isClientFacing(t);
-  // Client tasks are finished by the client; the team can still close or reopen them.
-  const moves = client ? [{ to: "done", label: "Mark done for them" }] : MOVES[t.status] ?? [];
-  // Team tasks wear the creator's name in their color; automatic ones stay the default color.
-  const automated = t.auto || !t.created_by;
-  const creator = t.created_by ? personName(t.created_by) ?? "Former teammate" : null;
-  const badge = clientFacing
-    ? { cls: "client", text: `${clientName ?? "Client"}${client ? ` · ${client.split(" ")[0]}` : ""}` }
-    : automated
-      ? { cls: "team", text: "Automated" }
-      : { cls: `who-${colorOf(t.created_by!) ?? 0}`, text: creator! };
+  // Who it's on: the client contact, else the teammate it's assigned to (or who sent it to the client).
+  const ownerId = clientPerson ? null : t.assignee_id ?? (clientFacing ? t.created_by : null);
+  const owner = clientPerson ?? (ownerId ? personName(ownerId) ?? "Former teammate" : null);
+  const avatarCls = clientPerson ? "client" : ownerId ? `who-${colorOf(ownerId) ?? 0}` : "";
+  const repeat = repeatLabel(t.repeat);
 
   return (
-    <article className={`task ${clientFacing ? "client-task" : "team-task"} ${overdue ? "overdue" : dueToday ? "due-today" : ""}`}>
-      <span className={`kind ${badge.cls}`}>{badge.text}</span>
-      <Link className="task-link" href={`/team/tasks/${t.id}`} scroll={false}>{t.title}</Link>
-      {t.note && <p className="note" style={{ fontWeight: 400 }}>{t.note}</p>}
-      <div className="meta">
-        {showClientChip && !clientFacing && clientName && <span className="chip">{clientName}</span>}
-        {due && (overdue ? <span className="pill crit">Overdue · was due {due}</span> : dueToday ? <span className="pill warn">Due today</span> : <span>Due {due}</span>)}
-        {!client && t.assignee_id && <span>· {personName(t.assignee_id) ?? "Unassigned"}</span>}
-        {repeatLabel(t.repeat) && <span className="repeat-chip" title={`Repeats: ${repeatLabel(t.repeat)}`}>↻ {repeatLabel(t.repeat)}</span>}
+    <article className={`task t-row ${clientFacing ? "client-task" : "team-task"} ${overdue ? "overdue" : dueToday ? "due-today" : ""}`}>
+      {canEdit ? <TaskCheck id={t.id} title={t.title} forClient={!!clientPerson} /> : <span className="t-check off" aria-hidden="true" />}
+      <div className="t-main">
+        <Link className="task-link" href={`/team/tasks/${t.id}`} scroll={false}>{t.title}</Link>
+        <div className="t-meta">
+          {showClientChip && clientName && <span className={`t-client ${clientFacing ? "waiting" : ""}`}>{clientName}</span>}
+          {clientFacing && <span className="t-flag">{clientPerson ? "Client task" : "Waiting on client"}</span>}
+          {repeat && <span className="t-repeat" title={`Repeats: ${repeat}`}>↻ {repeat}</span>}
+          {t.note && <span className="t-has-note" title="Has notes" aria-label="Has notes">≡</span>}
+        </div>
       </div>
-      {(clientFacing || automated) && (
-        <p className="task-by">{automated ? "Created automatically" : `Created by ${creator}`}</p>
-      )}
-      {canEdit && <TaskMoves id={t.id} moves={moves} />}
+      <div className="t-side">
+        <Avatar name={owner} cls={avatarCls} />
+        {t.due_at
+          ? <span className={`t-due ${overdue ? "crit" : dueToday ? "warn" : ""}`}>{shortDue(t.due_at, timeZone)}</span>
+          : <span className="t-due none" title="No due date">—</span>}
+      </div>
     </article>
   );
 }
@@ -73,21 +87,23 @@ export function ApprovalCard({ cal, clientName, timeZone, showClient = true, can
   const late = new Date(cal.due_at).getTime() < Date.now();
   const due = new Date(cal.due_at).toLocaleString("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return (
-    <article className="task client-task">
-      <span className="kind client">{clientName} · Approval</span>
-      <a className="task-link" href={cal.rella_url} target="_blank" rel="noreferrer">Approve the {month} content calendar</a>
-      <div className="meta">
-        {late ? <span className="pill crit">Was due {due}</span> : <span>Due {due}</span>}
+    <article className="task t-row client-task">
+      {canEdit ? (
+        <form action={markCalendarApproved} className="t-check-form">
+          <input type="hidden" name="id" value={cal.id} />
+          <button className="t-check" title="Mark approved for them" aria-label={`Mark the ${month} calendar approved for them`}><span aria-hidden="true">✓</span></button>
+        </form>
+      ) : <span className="t-check off" aria-hidden="true" />}
+      <div className="t-main">
+        <a className="task-link" href={cal.rella_url} target="_blank" rel="noreferrer" title="If they don't reply by then, it's approved automatically and flagged.">Approve the {month} content calendar</a>
+        <div className="t-meta">
+          {showClient && <Link className="t-client waiting" href={`/team/clients/${cal.client_id}`}>{clientName}</Link>}
+          <span className="t-flag">Approval</span>
+        </div>
       </div>
-      <p className="task-by">If they don&apos;t reply by then, it&apos;s approved automatically and flagged.</p>
-      <div className="task-actions">
-        {canEdit && (
-          <form action={markCalendarApproved}>
-            <input type="hidden" name="id" value={cal.id} />
-            <button>Mark approved for them</button>
-          </form>
-        )}
-        {showClient && <Link href={`/team/clients/${cal.client_id}`}>Open client</Link>}
+      <div className="t-side">
+        <span className="t-avatar client" title={`${clientName} approves`}>{initials(clientName)}</span>
+        <span className={`t-due ${late ? "crit" : ""}`} title={`Due ${due}`}>{shortDue(cal.due_at, timeZone)}</span>
       </div>
     </article>
   );
