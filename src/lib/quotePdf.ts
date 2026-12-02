@@ -179,9 +179,9 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
   // Totals.
   const t = quoteTotals(picks);
   const lines: [string, string][] = [];
-  if (t.monthly) lines.push(["Monthly investment", `${money(t.monthly)} / month`]);
-  if (t.oneTime) lines.push(["One-time investment", money(t.oneTime)]);
-  if (q.months && t.monthly) lines.push([`${q.months}-month agreement`, `${money(t.monthly * q.months + t.oneTime)} total`]);
+  // Just the monthly price. One-time projects already show their own price; no agreement totals.
+  if (t.monthly) lines.push(["Monthly Investment", `${money(t.monthly)} / month`]);
+  else if (t.oneTime) lines.push(["One-Time Investment", money(t.oneTime)]);
   if (lines.length) {
     const h = 22 + lines.length * 22;
     room(h + 8);
