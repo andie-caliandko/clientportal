@@ -298,16 +298,20 @@ export default async function ClientDetail({
       {sp.created && sp.invite === "failed" && <p className="readonly">Client created, but the portal invite didn&apos;t send. Check their email and add them under People on their portal.</p>}
       {sp.brief && <p className="readonly">The project brief didn&apos;t save{sp.brief === "brief-file" ? " (the file didn't upload)" : ""}. Add it under Project briefs below.</p>}
 
+      {/* Tasks in two boxes: the team's on the left, the client's on the right in sage. */}
       {show("tasks") && (
-      <div className="panel">
-        <h2>Tasks</h2>
-        {canEdit && <NewTask clients={[{ id: client.id, name: client.name }]} people={taskPeople} clientId={client.id} />}
+      <div className="cgrid pairs">
         {[
-          { key: "client", title: client.name, hint: "Assigned to the client, or waiting on them.", list: openTasks.filter(isClientFacing), approvals: pendingCals, onboarding: stepsLeft.length },
-          { key: "team", title: agency.brand.shortName ?? agency.name, hint: "Only your team sees these.", list: openTasks.filter((t) => !isClientFacing(t)), approvals: [] as Calendar[], onboarding: 0 },
+          { key: "team", title: `${agency.brand.shortName ?? agency.name} tasks`, hint: "Only your team sees these.", list: openTasks.filter((t) => !isClientFacing(t)), approvals: [] as Calendar[], onboarding: 0 },
+          { key: "client", title: `${client.name} tasks`, hint: "Assigned to the client, or waiting on them.", list: openTasks.filter(isClientFacing), approvals: pendingCals, onboarding: stepsLeft.length },
         ].map((g) => (
-          <div className="task-group" key={g.key}>
-            <h3>{g.title} <span>{g.list.length + g.approvals.length + g.onboarding} open · {g.hint}</span></h3>
+          <div className={`panel ${g.key === "client" ? "client-tasks" : ""}`} key={g.key}>
+            <div className="sec-head">
+              <h2>{g.title}</h2>
+              <span className="note">{g.list.length + g.approvals.length + g.onboarding} open</span>
+            </div>
+            <p className="note" style={{ marginTop: -10 }}>{g.hint}</p>
+            {canEdit && <div><NewTask clients={[{ id: client.id, name: client.name }]} people={taskPeople} clientId={client.id} /></div>}
             {g.key === "client" && allSteps.length > 0 && stepsLeft.length > 0 && (
               <div className="onb-progress">
                 <div className="onb-head">
@@ -323,7 +327,7 @@ export default async function ClientDetail({
               </div>
             )}
             {g.list.length || g.approvals.length ? (
-              <div className="board" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+              <div className="board" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
                 {g.approvals.map((c) => <ApprovalCard key={c.id} cal={c} clientName={client.name} timeZone={tz} showClient={false} canEdit={canEdit} />)}
                 {g.list.map((t) => (
                   <TaskCard key={t.id} task={t} clientName={client.name}
@@ -333,22 +337,22 @@ export default async function ClientDetail({
             ) : (
               <p className="note">{g.key === "client" ? (stepsLeft.length ? "No other tasks for them right now." : `Nothing assigned to ${client.name} right now.`) : "No open team tasks."}</p>
             )}
+            {g.key === "client" && finishedByClient.length > 0 && (
+              <>
+                <p className="eyebrow" style={{ marginTop: 8 }}>Recently finished by {client.name}</p>
+                <ul className="list">
+                  {finishedByClient.map((t) => (
+                    <li key={t.id} style={{ display: "grid", gap: 4 }}>
+                      <span><b>{t.title}</b> <span className="note">· {names.get(t.client_assignee_id!)} · {t.completed_at ? short(t.completed_at) : ""}</span></span>
+                      {t.completion_comment && <span className="note">&ldquo;{t.completion_comment}&rdquo;</span>}
+                      {t.completion_file_path && <FileLink path={t.completion_file_path} />}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         ))}
-        {finishedByClient.length > 0 && (
-          <>
-            <p className="eyebrow" style={{ marginTop: 8 }}>Recently finished by the client</p>
-            <ul className="list">
-              {finishedByClient.map((t) => (
-                <li key={t.id} style={{ display: "grid", gap: 4 }}>
-                  <span><b>{t.title}</b> <span className="note">· {names.get(t.client_assignee_id!)} · {t.completed_at ? short(t.completed_at) : ""}</span></span>
-                  {t.completion_comment && <span className="note">&ldquo;{t.completion_comment}&rdquo;</span>}
-                  {t.completion_file_path && <FileLink path={t.completion_file_path} />}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
       </div>
       )}
 

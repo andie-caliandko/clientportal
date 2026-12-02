@@ -1627,3 +1627,7 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
   .tablewrap .multi.compact .multi-btn { max-width: 100%; min-width: 0; }
 }
 @media (max-width: 780px) { .menu-toggle { display: inline-grid; } }
+
+/* Client page: the client's tasks box, in sage so it reads as theirs. */
+.panel.client-tasks { background: color-mix(in srgb, var(--sage) 45%, var(--surface)); border-color: color-mix(in srgb, var(--sage) 80%, var(--line)); }
+.panel.client-tasks .list li { border-color: color-mix(in srgb, var(--primary) 12%, transparent); }
