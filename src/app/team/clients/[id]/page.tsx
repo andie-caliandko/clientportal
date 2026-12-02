@@ -168,62 +168,28 @@ export default async function ClientDetail({
     .filter((f) => !sentList.some((r) => r.form === f))
     .map((f) => ({ form: f, sent_at: null as string | null, submitted_at: null as string | null }));
   const formRows = inOrder([...sentList.map((r) => ({ form: r.form as string, sent_at: r.sent_at as string | null, submitted_at: r.submitted_at })), ...answeredEarlier]);
-  const questionnaires = (
-    <>
-          <h3 className="eyebrow" style={{ margin: "6px 0 0" }}>Questionnaires</h3>
-          <ul className="list">
-            {formRows.map((r) => (
-              <li key={r.form}>
-                {formTitle(r.form)}
-                <span className="r">
-                  {r.submitted_at ? <span className="pill ok">Sent back {short(r.submitted_at)}</span> : r.sent_at ? <span className="note">Sent {short(r.sent_at)}, waiting</span> : <span className="pill ok">Answered</span>}
-                  <AnswersButton clientId={client.id} clientName={client.name} form={r.form} title={formTitle(r.form)}
-                    items={((questions.data ?? []) as Question[]).filter((q) => q.form === r.form).map((q) => ({ id: q.id, position: q.position, prompt: q.prompt, answer: answerBy[q.id] ?? "" }))} />
-                </span>
-              </li>
-            ))}
-            {!formRows.length && <li className="note">None sent yet.</li>}
-          </ul>
-          {canEdit && (
-            <SendQuestionnaire clientId={client.id} sent={(sentRows.data ?? []).map((r) => r.form)}
-              contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
-          )}
-    </>
-  );
   // Account health is for social clients only. It appears as soon as Social media is one of their services.
   const social = isSocial(client.services);
   const tab = sp.tab === "health" && social ? "health" : sp.tab === "messages" ? "messages" : "portal";
-  // Preview of the new layout (?layout=new): the Portal tab split into topic tabs. Today's page is unchanged without it.
-  const SECTIONS = [
-    { id: "work", label: "Tasks & content" },
-    { id: "onboarding", label: "Onboarding" },
-  ] as const;
-  const preview = sp.layout === "new";
-  const view: string | null = preview ? (SECTIONS.some((x) => x.id === sp.tab) ? sp.tab! : tab === "portal" && sp.tab !== "info" ? "work" : sp.tab === "info" ? "info" : null) : null;
-  // Tasks, content calendars, shoots, calls, reports and files all live on one "Tasks & content" tab.
-  const show = (group: string) => !view || view === (["tasks", "calendars", "files"].includes(group) ? "work" : group);
-  const here = (t?: string) => `/team/clients/${client.id}?${new URLSearchParams({ ...(t ? { tab: t } : {}), ...(preview ? { layout: "new" } : {}) })}`;
-  const tabs = preview ? (
+  // Portal: the client's work (tasks, briefs, calls, calendars, reports, shoots, files).
+  // Client details: onboarding, questionnaires, links and accounts, logo, people, logins, client info and the team.
+  const view: "portal" | "details" = ["details", "info", "onboarding"].includes(sp.tab ?? "") ? "details" : "portal";
+  const DETAILS = new Set(["onboarding", "info", "logins"]);
+  const show = (group: string) => (DETAILS.has(group) ? view === "details" : view === "portal");
+  // Where each card sits on Client details: onboarding first, the team last.
+  const place = (n: number, wide = false): React.CSSProperties | undefined => (view === "details" ? { order: n, ...(wide ? { gridColumn: "1 / -1" } : {}) } : undefined);
+  const tabs = (
     <div className="tabs" role="tablist" aria-label="Client sections">
-      {SECTIONS.map((x) => <Link key={x.id} href={here(x.id)} role="tab" aria-selected={view === x.id}>{x.label}</Link>)}
-      <Link href={here("messages")} role="tab" aria-selected={tab === "messages"}>Messages</Link>
-      {social && <Link href={here("health")} role="tab" aria-selected={tab === "health"}>Account health</Link>}
-      <Link href={here("info")} role="tab" aria-selected={view === "info"}>Client info</Link>
-    </div>
-  ) : (
-    <div className="tabs" role="tablist" aria-label="Client sections">
-      <Link href={`/team/clients/${client.id}`} role="tab" aria-selected={tab === "portal"}>Portal</Link>
-      {social && <Link href={`/team/clients/${client.id}?tab=health`} role="tab" aria-selected={tab === "health"}>Account health · internal</Link>}
+      <Link href={`/team/clients/${client.id}`} role="tab" aria-selected={tab === "portal" && view === "portal"}>Portal</Link>
       <Link href={`/team/clients/${client.id}?tab=messages`} role="tab" aria-selected={tab === "messages"}>Messages</Link>
+      {social && <Link href={`/team/clients/${client.id}?tab=health`} role="tab" aria-selected={tab === "health"}>Account health · internal</Link>}
+      <Link href={`/team/clients/${client.id}?tab=details`} role="tab" aria-selected={tab === "portal" && view === "details"}>Client details</Link>
     </div>
   );
   const tabsRow = (
-    <div className="row client-tabs-row" style={{ alignItems: "center", justifyContent: "space-between" }}>
-      {preview && <span className="lyt-new" hidden />}
+    <div className="row client-tabs-row" style={{ alignItems: "center" }}>
+      <span className="lyt-new" hidden />
       {tabs}
-      {isAdmin && (preview
-        ? <Link className="note" href={`/team/clients/${client.id}`}>Back to the current layout</Link>
-        : <Link className="note" href={`/team/clients/${client.id}?layout=new`}>Preview the new layout</Link>)}
     </div>
   );
 
@@ -386,6 +352,8 @@ export default async function ClientDetail({
       </div>
       )}
 
+      {/* Project briefs and Calls side by side. */}
+      <div className="cgrid pairs">
       {show("tasks") && (
       <div className="panel">
         <div>
@@ -469,11 +437,12 @@ export default async function ClientDetail({
         )}
       </div>
       )}
+      </div>
 
       {/* Side-by-side cards match heights. */}
       <div className="cgrid pairs">
-        {view === "onboarding" && (
-          <div className="panel" style={{ order: 1 }}>
+        {view === "details" && (
+          <div className="panel" style={place(2)}>
             <h2>Questionnaires</h2>
           <ul className="list">
               {formRows.map((r) => (
@@ -539,7 +508,7 @@ export default async function ClientDetail({
         )}
 
         {show("onboarding") && (
-        <div className="panel">
+        <div className="panel" style={place(1)}>
           <h2>Onboarding</h2>
           {view && (() => {
             const live = ((steps.data ?? []) as Step[]).filter((x) => !removed.has(x.id));
@@ -575,7 +544,6 @@ export default async function ClientDetail({
             ))}
           </ul>
           {canEdit ? <ContractLinkForm clientId={client.id} url={client.dubsado_project_url} /> : null}
-          {!view && questionnaires}
           {canEdit && !client.archived_at && (
             <StartProject clientId={client.id} templates={agency.project_tasks ?? {}} am={client.account_manager_id} me={userId}
               people={members.filter((m) => m.role === "admin" || m.user_id === client.account_manager_id || (teamRows.data ?? []).some((t) => t.user_id === m.user_id))} />
@@ -584,7 +552,7 @@ export default async function ClientDetail({
         )}
 
         {show("info") && (
-        <div className="panel">
+        <div className="panel" style={place(4)}>
           <h2>Links and accounts</h2>
           <dl className="kv">
             <dt>Google Drive</dt><dd style={{ display: "grid", gap: 6 }}>
@@ -606,7 +574,7 @@ export default async function ClientDetail({
         )}
 
         {show("onboarding") && (
-        <div className="panel" style={view === "onboarding" ? { order: 2 } : undefined}>
+        <div className="panel" style={place(3)}>
           <h2>People on their portal</h2>
           {!(people.data ?? []).length && client.contact_email && canEdit && !client.archived_at && (
             <SendSavedInvite clientId={client.id} name={client.contact_name ?? client.contact_email} email={client.contact_email} />
@@ -651,7 +619,7 @@ export default async function ClientDetail({
         )}
 
         {show("info") && (
-        <div className="panel">
+        <div className="panel" style={place(6)}>
           <h2>Client logo</h2>
           {canEdit ? (
             <ClientLogoForm agencyId={agency.id} clientId={client.id} logoUrl={logo} />
@@ -665,7 +633,7 @@ export default async function ClientDetail({
         )}
 
         {show("calendars") && (
-        <div className="panel" id="shoots" style={{ gridColumn: "1 / -1" }}>
+        <div className="panel" id="shoots">
           <div className="sec-head">
             <h2>Content shoots</h2>
             {canEdit && !client.archived_at && <ShootEditor clientId={client.id} team={members} label="Schedule a shoot" />}
@@ -677,8 +645,8 @@ export default async function ClientDetail({
         </div>
         )}
 
-        {show("files") && canEdit && (
-          <div className="panel" id="logins" style={{ gridColumn: "1 / -1" }}>
+        {show("logins") && canEdit && (
+          <div className="panel" id="logins" style={place(5)}>
             <div className="sec-head">
               <h2>Logins</h2>
               {!client.archived_at && (
@@ -745,7 +713,7 @@ export default async function ClientDetail({
         )}
 
         {show("info") && (
-        <div className="panel" style={view === "info" ? { order: 10, gridColumn: "1 / -1" } : undefined}>
+        <div className="panel" style={place(10, true)}>
           <h2>Team on this account</h2>
           <p className="note">Everyone listed here shows in the client&apos;s Members panel. Admins aren&apos;t shown to clients, and can open every account.</p>
           <ul className="list">
@@ -804,13 +772,13 @@ export default async function ClientDetail({
         )}
 
         {show("info") && isAdmin && (
-          <div className="panel">
+          <div className="panel" style={place(7)}>
             <h2>Client info</h2>
             <ClientInfoForm client={client} />
           </div>
         )}
         {show("info") && isAdmin && (
-        <div style={{ display: "grid", gap: 18, alignContent: "start" }}>
+        <div style={{ display: "grid", gap: 18, alignContent: "start", ...place(8) }}>
         {!client.archived_at && (
           <div className="panel">
             <h2>Archive client</h2>
