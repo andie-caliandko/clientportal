@@ -85,6 +85,7 @@ export default async function Dashboard() {
       </div>
 
       <div className="cgrid pairs">
+        <div className="dash-col">
         <div className="panel">
           <div className="sec-head"><h2>Your accounts</h2><Link className="note" href="/team/clients">All clients →</Link></div>
           {accounts.length ? (
@@ -102,6 +103,20 @@ export default async function Dashboard() {
               })}
             </ul>
           ) : <p className="note">You aren&apos;t the account manager on any clients yet.</p>}
+        </div>
+        <div className="panel">
+          <div className="sec-head"><h2>Your goals · {monthName}</h2><Link className="note" href="/team/goals">All goals →</Link></div>
+          {(goals ?? []).length ? (
+            <ul className="list">
+              {(goals ?? []).map((g) => (
+                <li key={g.id}>
+                  <span>{g.title}</span>
+                  <span className={`r pill ${g.done ? "ok" : "warn"}`}>{g.done ? "Done" : g.target ? `${g.progress} of ${g.target}` : `${Math.round(goalProgress(g) * 100)}%`}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="note"><Link href="/team/goals">Add your goals for {monthName}</Link>.</p>}
+        </div>
         </div>
 
         <div className="panel">
@@ -139,17 +154,6 @@ export default async function Dashboard() {
             </>
           )}
 
-          <h3 className="dash-sub">Your goals · {monthName}</h3>
-          {(goals ?? []).length ? (
-            <ul className="list">
-              {(goals ?? []).map((g) => (
-                <li key={g.id}>
-                  <span>{g.title}</span>
-                  <span className={`r pill ${g.done ? "ok" : "warn"}`}>{g.done ? "Done" : g.target ? `${g.progress} of ${g.target}` : `${Math.round(goalProgress(g) * 100)}%`}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="note"><Link href="/team/goals">Add your goals for {monthName}</Link>.</p>}
         </div>
       </div>
     </section>

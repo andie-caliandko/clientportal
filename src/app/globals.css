@@ -1567,3 +1567,4 @@ a.shoot-ev { display: block; }
 .lift .due-strip ul { gap: 8px; }
 .lift .due-strip li { border-radius: 12px; border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); background: var(--surface); }
 .lift .due-strip li.soon { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: var(--accent-soft); }
+.dash-col { display: grid; gap: 18px; align-content: start; }
