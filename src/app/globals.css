@@ -434,8 +434,13 @@ td a:hover { text-decoration: underline; }
   .top > * { min-width: 0; max-width: 100%; }
   .top .row, .top > div:last-child { flex-wrap: wrap; }
   .side { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; gap: 10px; }
-  .side .brand, .me { display: none; }
-  .nav { grid-auto-flow: column; overflow-x: auto; }
+  /* Phones: logo, bell and a three-line menu button on top; the menu opens below them. */
+  .side .brand img { max-height: 36px; width: auto; }
+  .side-top { padding: 0; }
+  .side .nav, .side .me { display: none; }
+  .side[data-open] .nav { display: grid; grid-auto-flow: row; gap: 2px; padding-top: 6px; }
+  .side[data-open] .me { display: flex; }
+  .menu-toggle { display: inline-grid; }
   .main { padding-inline: 16px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board { grid-template-columns: 1fr; }
@@ -1586,11 +1591,39 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 /* Phones: tabs scroll sideways in one line, cards stack, nothing spills off the edge. */
 @media (max-width: 700px) {
   .client-tabs-row { flex-direction: column; align-items: stretch !important; }
-  .client-tabs-row .tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .client-tabs-row .tabs a { white-space: nowrap; flex: none; }
+  .client-tabs-row .tabs { flex-wrap: wrap; width: 100%; border-radius: 18px; }
   main:has(.lyt-new) .cgrid.pairs { grid-template-columns: minmax(0, 1fr); }
   main:has(.lyt-new) .cgrid.pairs > .panel { grid-column: auto !important; }
   main:has(.lyt-new) .row { flex-wrap: wrap; }
   main:has(.lyt-new) .list li { flex-wrap: wrap; }
   main:has(.lyt-new) .top { align-items: flex-start; }
 }
+
+/* The three-line menu button (phones only). */
+.side-actions { display: inline-flex; align-items: center; gap: 8px; }
+.menu-toggle { display: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.menu-toggle span, .menu-toggle span::before, .menu-toggle span::after { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--head); position: relative; transition: transform .2s, opacity .2s; }
+.menu-toggle span::before, .menu-toggle span::after { content: ""; position: absolute; left: 0; }
+.menu-toggle span::before { top: -6px; }
+.menu-toggle span::after { top: 6px; }
+.menu-toggle[aria-expanded="true"] span { background: transparent; }
+.menu-toggle[aria-expanded="true"] span::before { transform: translateY(6px) rotate(45deg); }
+.menu-toggle[aria-expanded="true"] span::after { transform: translateY(-6px) rotate(-45deg); }
+.menu-toggle:focus-visible { outline: 2px solid var(--head); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .menu-toggle span, .menu-toggle span::before, .menu-toggle span::after { transition: none; } }
+
+/* Phones: nothing scrolls sideways. Tabs wrap, and tables stack each row into its own card. */
+@media (max-width: 700px) {
+  html, body { overflow-x: hidden; }
+  .main label, .main input, .main select, .main textarea { max-width: 100%; }
+  .main input[type="file"] { width: 100%; min-width: 0; font-size: .85rem; }
+  .tabs { flex-wrap: wrap; width: auto; max-width: 100%; border-radius: 18px; }
+  .tablewrap { overflow-x: visible; border: 0; border-radius: 0; background: transparent; }
+  .tablewrap table, .tablewrap tbody, .tablewrap tfoot { display: block; width: 100%; background: transparent; }
+  .tablewrap thead { display: none; }
+  .tablewrap tr { display: grid; gap: 6px; padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .tablewrap th, .tablewrap td { display: block; border: 0; padding: 0; white-space: normal; text-align: left !important; min-width: 0 !important; width: auto !important; }
+  .tablewrap td:empty { display: none; }
+  .tablewrap .multi.compact .multi-btn { max-width: 100%; min-width: 0; }
+}
+@media (max-width: 780px) { .menu-toggle { display: inline-grid; } }

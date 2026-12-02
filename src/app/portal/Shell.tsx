@@ -1,4 +1,5 @@
 import { Avatar } from "@/app/Avatar";
+import { MenuToggle } from "../MenuToggle";
 import Link from "next/link";
 import { Logo } from "@/lib/brand";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -71,7 +72,10 @@ export async function PortalShell({ ctx, children }: { ctx: PortalBase; children
         <aside className="side cp-side">
           <div className="side-top">
             <div className="brand" style={{ padding: 0 }}><Logo brand={ctx.agency.brand} name={ctx.agency.name} height={52} /></div>
-            {!ctx.preview && notes.userId && <Bell userId={notes.userId} initial={notes.items} />}
+            <span className="side-actions">
+              {!ctx.preview && notes.userId && <Bell userId={notes.userId} initial={notes.items} />}
+              <MenuToggle />
+            </span>
           </div>
           <PortalNav base={ctx.base} openTasks={open} newMessages={newMessages ?? 0} showShoots={(shoots ?? []).length > 0 || (galleries ?? 0) > 0} />
           <div className="me">

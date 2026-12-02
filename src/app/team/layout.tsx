@@ -8,6 +8,7 @@ import { RunningPill } from "./time/TimeForms";
 import { canSeeCeo, canSeeScorecards, isOwner } from "@/lib/ceo";
 import { createClient } from "@/lib/supabase/server";
 import { Bell } from "../notifications/Bell";
+import { MenuToggle } from "../MenuToggle";
 import { loadNotifications } from "@/lib/notificationsList";
 
 
@@ -24,7 +25,10 @@ export default async function TeamLayout({ children, modal }: { children: React.
       <aside className="side">
         <div className="side-top">
           <div className="brand" style={{ padding: 0 }}><Logo brand={agency.brand} name={agency.name} height={52} /></div>
-          {notes.userId && <Bell userId={notes.userId} initial={notes.items} />}
+          <span className="side-actions">
+            {notes.userId && <Bell userId={notes.userId} initial={notes.items} />}
+            <MenuToggle />
+          </span>
         </div>
         <TeamNav isAdmin={member.role === "admin"} isCreator={member.role === "creator"} showCeo={canSeeCeo(agency, member.user_id, member.role)} showTracker={isOwner(agency, member.user_id)} showScorecards={canSeeScorecards(agency, member.user_id, member.role)} ownerViews={isOwner(agency, member.user_id)} />
       </aside>
