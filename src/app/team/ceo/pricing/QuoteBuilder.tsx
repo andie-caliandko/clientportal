@@ -3,8 +3,8 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/app/Modal";
-import { GROUPS, groupOf, quoteTotals, type GroupId, type Offer, type Quote, type QuotePick } from "@/lib/pricing";
-import { saveOffers, saveQuote } from "./actions";
+import { DEFAULT_HOURLY, DEFAULT_HOURS_PER_POST, GROUPS, groupOf, menuPrice, pickTotal, postingPrice, quoteTotals, type GroupId, type Offer, type PricingSettings, type Quote, type QuotePick } from "@/lib/pricing";
+import { saveOffers, savePricingSettings, saveQuote } from "./actions";
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 });
@@ -13,15 +13,16 @@ export const displayName = (name: string) => {
   const n = name.replace(/\s*\((add on|add-on|one time)\)\s*$/i, "").replace(/^Email:\s*/i, "").trim();
   return n.charAt(0).toUpperCase() + n.slice(1);
 };
-const priceLabel = (o: { price: number | null; kind: string }) =>
-  o.price === null ? "Set a price" : `${money(o.price)}${o.kind === "one_time" ? " one time" : " / mo"}`;
+const priceLabel = (price: number | null, kind: string, unit?: string) =>
+  price === null ? "Set a price" : `${money(price)}${unit === "hour" ? " / hour" : kind === "one_time" ? " one time" : " / mo"}`;
 
 type Client = { id: string; name: string };
 
 /** Build a package by clicking: a package, then posting, shoots, email and add-ons. Totals update as you go. */
-export function QuoteBuilder({ catalog, clients, initial }: { catalog: Offer[]; clients: Client[]; initial?: Quote }) {
+export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog: Offer[]; clients: Client[]; initial?: Quote; settings: PricingSettings }) {
   const router = useRouter();
   const [menu, setMenu] = useState(catalog);
+  const [rates, setRates] = useState(settings);
   const [q, setQ] = useState<Quote>(initial ?? { id: newId(), name: "", created: new Date().toISOString().slice(0, 10), options: [], picks: [] });
   const [saved, setSaved] = useState(!!initial);
   const [status, setStatus] = useState<string | null>(null);
@@ -35,12 +36,56 @@ export function QuoteBuilder({ catalog, clients, initial }: { catalog: Offer[]; 
   const update = (patch: Partial<Quote>) => { setQ((x) => ({ ...x, ...patch })); setStatus(null); };
   const setPicks = (next: QuotePick[]) => update({ picks: next });
   const isPicked = (o: Offer) => picks.some((p) => p.offerId === o.id);
+  const offer = (id?: string) => menu.find((o) => o.id === id);
+  const pkgPick = picks.find((p) => p.group === "package");
+  const pkg = offer(pkgPick?.offerId);
+  /** What an option costs in this quote: posting is priced next to the package; the rest from the menu. */
+  const priceOf = (o: Offer, withPkg: Offer | undefined = pkg) => (groupOf(o) === "posting" ? postingPrice(o, withPkg, rates) : menuPrice(o, rates));
+  const postingLabel = (o: Offer, withPkg: Offer | undefined) => {
+    const diff = (o.postsPerWeek ?? 0) - (withPkg?.postsPerWeek ?? 0);
+    if (!withPkg?.postsPerWeek) return { label: displayName(o.name), includes: [] as string[] };
+    if (!diff) return { label: `${displayName(o.name)} (included)`, includes: [`Included in ${displayName(withPkg.name)}`] };
+    return { label: displayName(o.name), includes: [`${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} post${Math.abs(diff) === 1 ? "" : "s"} a week than ${displayName(withPkg.name)} includes`] };
+  };
+  const makePick = (o: Offer, withPkg: Offer | undefined, autoFor?: string): QuotePick => {
+    const group = groupOf(o);
+    const posting = group === "posting" ? postingLabel(o, withPkg) : null;
+    return {
+      id: newId(), offerId: o.id, group, kind: o.kind, price: priceOf(o, withPkg),
+      label: posting?.label ?? displayName(o.name),
+      includes: posting?.includes ?? o.items.map((i) => i.label).filter(Boolean),
+      ...(autoFor ? { autoFor } : {}),
+      ...(o.unit === "hour" ? { unit: "hour" as const, qty: 1 } : {}),
+    };
+  };
   const toggle = (o: Offer) => {
     const group = groupOf(o);
     const one = GROUPS.find((g) => g.id === group)?.pick === "one";
-    if (isPicked(o)) return setPicks(picks.filter((p) => p.offerId !== o.id));
-    const pick: QuotePick = { id: newId(), offerId: o.id, label: displayName(o.name), group, kind: o.kind, price: o.price, includes: o.items.map((i) => i.label).filter(Boolean) };
-    setPicks([...(one ? picks.filter((p) => p.group !== group) : picks), pick]);
+    let next = picks;
+    const drop = (ids: string[]) => { next = next.filter((p) => !ids.includes(p.offerId ?? "") && !ids.includes(p.autoFor ?? "")); };
+    if (isPicked(o)) {
+      drop([o.id]);
+    } else {
+      if (one) drop(next.filter((p) => p.group === group).map((p) => p.offerId ?? ""));
+      next = [...next, makePick(o, group === "package" ? o : pkg)];
+      // Options that come with this one, like the Collective's first month.
+      for (const r of o.requires ?? []) {
+        const req = offer(r);
+        if (req && !next.some((p) => p.offerId === r)) next = [...next, makePick(req, pkg, o.id)];
+      }
+    }
+    if (group === "package") {
+      // A new package: pick its included posting, or re-price the posting already picked.
+      const newPkg = isPicked(o) ? undefined : o;
+      const posting = next.find((p) => p.group === "posting");
+      const postOffer = offer(posting?.offerId);
+      if (posting && postOffer) next = next.map((p) => (p === posting ? { ...makePick(postOffer, newPkg, p.autoFor), id: p.id } : p));
+      else if (newPkg?.postsPerWeek) {
+        const base = menu.find((m) => groupOf(m) === "posting" && m.postsPerWeek === newPkg.postsPerWeek);
+        if (base) next = [...next, makePick(base, newPkg, newPkg.id)];
+      }
+    }
+    setPicks(next);
   };
   const byGroup = useMemo(() => GROUPS.map((g) => ({ ...g, items: menu.filter((o) => groupOf(o) === g.id) })), [menu]);
 
@@ -75,7 +120,14 @@ export function QuoteBuilder({ catalog, clients, initial }: { catalog: Offer[]; 
                         <span className="qb-tick" aria-hidden="true">{on ? "✓" : ""}</span>
                         <span className="qb-card-text">
                           <b>{displayName(o.name)}</b>
-                          <span className={o.price === null ? "qb-price unset" : "qb-price"}>{priceLabel(o)}</span>
+                          {(() => {
+                            const price = priceOf(o);
+                            const included = groupOf(o) === "posting" && !!pkg?.postsPerWeek && price === 0;
+                            return <span className={price === null ? "qb-price unset" : "qb-price"}>
+                              {included ? `Included in ${displayName(pkg!.name)}` : groupOf(o) === "posting" && pkg?.postsPerWeek ? `${price! > 0 ? "+" : "−"}${money(Math.abs(price!))} / mo` : priceLabel(price, o.kind, o.unit)}
+                              {o.hourly && price !== null ? <small> · {o.items.reduce((n, i) => n + i.hours, 0)} hrs</small> : null}
+                            </span>;
+                          })()}
                         </span>
                       </button>
                       {o.items.length > 0 && (
@@ -117,7 +169,9 @@ export function QuoteBuilder({ catalog, clients, initial }: { catalog: Offer[]; 
 
           <div className="qb-lines">
             {picks.length ? (["monthly", "one_time"] as const).map((k) => {
-              const rows = picks.filter((p) => p.kind === k);
+              // In menu order: package, posting, shoots, email, add-ons, projects, then custom lines.
+              const order = (g: string) => { const i = GROUPS.findIndex((x) => x.id === g); return i < 0 ? 99 : i; };
+              const rows = picks.filter((p) => p.kind === k).sort((a, b) => order(a.group) - order(b.group));
               if (!rows.length) return null;
               return (
                 <div key={k}>
@@ -125,11 +179,21 @@ export function QuoteBuilder({ catalog, clients, initial }: { catalog: Offer[]; 
                   <ul>
                     {rows.map((p) => (
                       <li key={p.id}>
-                        <span className="qb-line-name">{p.label}</span>
+                        <span className="qb-line-name">
+                          {p.label}
+                          {p.unit === "hour" && (
+                            <span className="qb-qty">
+                              <button type="button" aria-label={`One less hour of ${p.label}`} disabled={(p.qty ?? 1) <= 1} onClick={() => setPicks(picks.map((x) => (x.id === p.id ? { ...x, qty: Math.max(1, (x.qty ?? 1) - 1) } : x)))}>−</button>
+                              <b>{p.qty ?? 1} hr{(p.qty ?? 1) === 1 ? "" : "s"}</b>
+                              <button type="button" aria-label={`One more hour of ${p.label}`} onClick={() => setPicks(picks.map((x) => (x.id === p.id ? { ...x, qty: (x.qty ?? 1) + 1 } : x)))}>+</button>
+                              <small>= {money(pickTotal(p))}</small>
+                            </span>
+                          )}
+                        </span>
                         <span className="qb-line-price">
                           <i aria-hidden="true">$</i>
                           <input inputMode="decimal" aria-label={`${p.label} price`} value={p.price ?? ""} placeholder="Price"
-                            onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ""); setPicks(picks.map((x) => (x.id === p.id ? { ...x, price: v === "" ? null : Number(v) } : x))); }} />
+                            onChange={(e) => { const v = e.target.value.replace(/[^0-9.-]/g, ""); setPicks(picks.map((x) => (x.id === p.id ? { ...x, price: v === "" || v === "-" ? null : Number(v) } : x))); }} />
                         </span>
                         <button type="button" className="qb-x" aria-label={`Remove ${p.label}`} onClick={() => setPicks(picks.filter((x) => x.id !== p.id))}>×</button>
                       </li>
@@ -160,7 +224,7 @@ export function QuoteBuilder({ catalog, clients, initial }: { catalog: Offer[]; 
         </div>
       </aside>
 
-      {editing && <MenuEditor initial={menu} onClose={() => setEditing(false)} onSaved={(next) => { setMenu(next); setEditing(false); router.refresh(); }} />}
+      {editing && <MenuEditor initial={menu} settings={rates} onClose={() => setEditing(false)} onSaved={(next, s2) => { setMenu(next); setRates(s2); setEditing(false); router.refresh(); }} />}
     </div>
   );
 }
@@ -193,14 +257,25 @@ function AddCustom({ onAdd }: { onAdd: (p: QuotePick) => void }) {
 }
 
 /** The menu: every option's name, price, how often and section. What's included and hours stay as they are. */
-function MenuEditor({ initial, onClose, onSaved }: { initial: Offer[]; onClose: () => void; onSaved: (o: Offer[]) => void }) {
+function MenuEditor({ initial, settings, onClose, onSaved }: { initial: Offer[]; settings: PricingSettings; onClose: () => void; onSaved: (o: Offer[], s: PricingSettings) => void }) {
   const [list, setList] = useState<Offer[]>(initial.map((o) => ({ ...o, group: groupOf(o) })));
+  const [rate, setRate] = useState(String(settings.hourlyRate ?? DEFAULT_HOURLY));
+  const [perPost, setPerPost] = useState(String(settings.hoursPerPost ?? DEFAULT_HOURS_PER_POST));
+  const s2: PricingSettings = { ...settings, hourlyRate: Number(rate) || DEFAULT_HOURLY, hoursPerPost: Number(perPost) || DEFAULT_HOURS_PER_POST };
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const edit = (id: string, patch: Partial<Offer>) => setList(list.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   return (
     <Modal title="Menu & Prices" onClose={onClose} wide>
       <div className="qb-editor">
+        <div className="qb-rates">
+          <div className="field"><label htmlFor="me-rate">Your hourly rate</label>
+            <span className="qb-line-price"><i aria-hidden="true">$</i><input id="me-rate" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ""))} /></span>
+            <span className="note">Options marked &ldquo;By the hour&rdquo; are priced from their hours at this rate.</span></div>
+          <div className="field"><label htmlFor="me-post">Hours per post</label>
+            <input className="input" id="me-post" inputMode="decimal" value={perPost} onChange={(e) => setPerPost(e.target.value.replace(/[^0-9.]/g, ""))} />
+            <span className="note">Prices posting up or down from a package: each post a week is {money(Math.round(4 * (Number(perPost) || 0) * (Number(rate) || 0)))} a month.</span></div>
+        </div>
         {GROUPS.map((g) => (
           <section key={g.id}>
             <h3>{g.label}</h3>
@@ -208,9 +283,15 @@ function MenuEditor({ initial, onClose, onSaved }: { initial: Offer[]; onClose: 
               <div key={o.id} className="qb-edit-row">
                 <label className="sr-only" htmlFor={`me-n-${o.id}`}>Name</label>
                 <input className="input" id={`me-n-${o.id}`} value={o.name} onChange={(e) => edit(o.id, { name: e.target.value })} />
-                <span className="qb-line-price"><i aria-hidden="true">$</i>
-                  <input inputMode="decimal" aria-label={`${o.name} price`} value={o.price ?? ""} placeholder="Price"
-                    onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ""); edit(o.id, { price: v === "" ? null : Number(v) }); }} /></span>
+                {g.id === "posting" || o.hourly ? (
+                  <span className="qb-line-price qb-auto" title={g.id === "posting" ? "Priced from the package's posts" : "Priced by the hour"}>
+                    {g.id === "posting" ? "From package" : money(menuPrice(o, s2) ?? 0)}
+                  </span>
+                ) : (
+                  <span className="qb-line-price"><i aria-hidden="true">$</i>
+                    <input inputMode="decimal" aria-label={`${o.name} price`} value={o.price ?? ""} placeholder="Price"
+                      onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ""); edit(o.id, { price: v === "" ? null : Number(v) }); }} /></span>
+                )}
                 <select className="sel" aria-label={`${o.name} billed`} value={o.kind} onChange={(e) => edit(o.id, { kind: e.target.value as Offer["kind"] })}>
                   <option value="monthly">Monthly</option><option value="one_time">One time</option>
                 </select>
@@ -218,6 +299,17 @@ function MenuEditor({ initial, onClose, onSaved }: { initial: Offer[]; onClose: 
                   {GROUPS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                 </select>
                 <button type="button" className="qb-x" aria-label={`Remove ${o.name}`} onClick={() => confirm(`Remove ${o.name} from the menu?`) && setList(list.filter((x) => x.id !== o.id))}>×</button>
+                <span className="qb-edit-extra">
+                  {g.id !== "posting" && (
+                    <label className="qb-check"><input type="checkbox" checked={!!o.hourly} onChange={(e) => edit(o.id, { hourly: e.target.checked })} /> By the hour{o.hourly ? ` (${o.items.reduce((n, i) => n + i.hours, 0)} hrs)` : ""}</label>
+                  )}
+                  {g.id === "photo" && (
+                    <label className="qb-check"><input type="checkbox" checked={o.unit === "hour"} onChange={(e) => edit(o.id, { unit: e.target.checked ? "hour" : undefined })} /> Price is per hour (quote picks how many)</label>
+                  )}
+                  {(g.id === "package" || g.id === "posting") && (
+                    <label className="qb-check">Posts a week <input className="input qb-ppw" inputMode="numeric" value={o.postsPerWeek ?? ""} onChange={(e) => edit(o.id, { postsPerWeek: e.target.value === "" ? undefined : Number(e.target.value.replace(/[^0-9]/g, "")) })} /></label>
+                  )}
+                </span>
               </div>
             ))}
             <button type="button" className="linkbtn note" onClick={() => setList([...list, { id: newId(), name: "New option", kind: g.id === "projects" ? "one_time" : "monthly", price: null, items: [], group: g.id }])}>+ Add to {g.label}</button>
@@ -226,9 +318,9 @@ function MenuEditor({ initial, onClose, onSaved }: { initial: Offer[]; onClose: 
         {error && <p className="error">{error}</p>}
         <div className="row">
           <button type="button" className="btn sm" disabled={pending} onClick={() => start(async () => {
-            const r = await saveOffers(list);
-            if (r.error) return setError(r.error);
-            onSaved(list);
+            const [r, r2] = await Promise.all([saveOffers(list), savePricingSettings({ hourlyRate: s2.hourlyRate, hoursPerPost: s2.hoursPerPost })]);
+            if (r.error || r2.error) return setError(r.error ?? r2.error ?? "That couldn't be saved.");
+            onSaved(list, s2);
           })}>{pending ? "Saving…" : "Save Menu"}</button>
           <button type="button" className="btn sm line" onClick={onClose}>Cancel</button>
         </div>

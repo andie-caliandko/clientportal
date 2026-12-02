@@ -2038,3 +2038,15 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .trk-num .input:hover { border-color: var(--line); }
 .trk-num .input:focus { border-color: var(--head); background: var(--surface); outline: none; }
 .panel .stat .trk-num .input { background: var(--surface); }
+.qb-price small { opacity: .75; }
+.qb-rates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.qb-rates .qb-line-price input { width: 90px; text-align: left; border-color: var(--line); background: var(--surface); }
+.qb-auto { font-size: .82rem; color: var(--ink-2); justify-content: flex-end; }
+.qb-edit-extra { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 14px; margin: -2px 0 6px; font-size: .78rem; color: var(--ink-2); }
+.qb-check { display: inline-flex; align-items: center; gap: 6px; }
+.qb-ppw { width: 52px; padding: .2em .4em !important; font-size: .8rem !important; }
+@media (max-width: 640px) { .qb-rates { grid-template-columns: 1fr; } }
+.qb-qty { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-size: .8rem; color: var(--ink-2); }
+.qb-qty button { width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--head); cursor: pointer; line-height: 1; padding: 0; }
+.qb-qty button:disabled { opacity: .4; cursor: default; }
+.qb-qty b { font-weight: 600; color: var(--head); }

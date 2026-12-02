@@ -18,6 +18,14 @@ export type Offer = {
   items: Item[];
   /** Where it shows in the quote builder (see GROUPS). Older offers are sorted by name. */
   group?: string;
+  /** Priced from its hours at your hourly rate instead of a set price. */
+  hourly?: boolean;
+  /** Posts a week: what a package includes, or what a posting option gives. */
+  postsPerWeek?: number;
+  /** Other options added automatically with this one (like the Collective's first month). */
+  requires?: string[];
+  /** Sold by the hour, so a quote can add as many hours as needed (the price is per hour). */
+  unit?: "hour";
 };
 
 /** The quote builder's menu sections. "one": pick one (or none); "many": add any. */
@@ -25,6 +33,7 @@ export const GROUPS = [
   { id: "package", label: "Package", pick: "one" },
   { id: "posting", label: "Posting Frequency", pick: "one" },
   { id: "shoots", label: "Content Shoots", pick: "one" },
+  { id: "photo", label: "Photography", pick: "many" },
   { id: "email", label: "Email Marketing", pick: "one" },
   { id: "addons", label: "Add-Ons", pick: "many" },
   { id: "projects", label: "One-Time Projects", pick: "many" },
@@ -35,6 +44,7 @@ export type GroupId = (typeof GROUPS)[number]["id"];
 export function groupOf(o: Pick<Offer, "name" | "kind" | "group">): GroupId {
   if (o.group && GROUPS.some((g) => g.id === o.group)) return o.group as GroupId;
   const n = o.name.toLowerCase();
+  if (/photograph|videograph/.test(n)) return "photo";
   if (/shoot/.test(n)) return "shoots";
   if (/email|newsletter/.test(n)) return "email";
   if (/post(s|ing)? (a|per) week|frequency/.test(n)) return "posting";
@@ -44,11 +54,20 @@ export function groupOf(o: Pick<Offer, "name" | "kind" | "group">): GroupId {
 }
 
 /** Something picked for a quote, with its price at the time (so later price changes don't rewrite old quotes). */
-export type QuotePick = { id: string; offerId?: string; label: string; group: string; kind: "monthly" | "one_time"; price: number | null; includes?: string[] };
+export type QuotePick = {
+  id: string; offerId?: string; label: string; group: string; kind: "monthly" | "one_time"; price: number | null; includes?: string[];
+  /** Added automatically with another pick (its offer id), and removed with it. */
+  autoFor?: string;
+  /** Sold by the hour: how many hours (the price is per hour). */
+  unit?: "hour"; qty?: number;
+};
+
+/** What a pick adds up to: its price, times the hours when it's sold by the hour. */
+export const pickTotal = (p: Pick<QuotePick, "price" | "qty">) => (p.price ?? 0) * (p.qty ?? 1);
 
 /** A built quote's monthly and one-time totals. A pick with no price yet counts as $0 and is flagged. */
 export function quoteTotals(picks: QuotePick[]) {
-  const sumOf = (k: QuotePick["kind"]) => sum(picks.filter((p) => p.kind === k).map((p) => p.price ?? 0));
+  const sumOf = (k: QuotePick["kind"]) => sum(picks.filter((p) => p.kind === k).map(pickTotal));
   return { monthly: sumOf("monthly"), oneTime: sumOf("one_time"), unpriced: picks.filter((p) => p.price === null).length };
 }
 
@@ -63,7 +82,30 @@ export type PricingSettings = {
   teamHours?: Record<string, number>;
   /** How many clients are on each monthly offer, for the capacity check. */
   clients?: Record<string, number>;
+  /** What you charge an hour, for options priced by the hour. */
+  hourlyRate?: number;
+  /** Hours one post takes (making, writing, scheduling), for pricing more or fewer posts. */
+  hoursPerPost?: number;
 };
+
+export const DEFAULT_HOURLY = 100;
+export const DEFAULT_HOURS_PER_POST = 0.575;
+
+/** An option's price on the menu: set, or its hours at your hourly rate (to the nearest $5). */
+export function menuPrice(o: Pick<Offer, "price" | "hourly" | "items">, s: PricingSettings): number | null {
+  if (!o.hourly) return o.price;
+  const hours = o.items.reduce((n, i) => n + (i.hours || 0), 0);
+  return Math.round((hours * (s.hourlyRate ?? DEFAULT_HOURLY)) / 5) * 5;
+}
+
+/**
+ * A posting option's price next to the package picked: more posts a week than the package
+ * includes costs extra, fewer takes some off. Four weeks a month, like the spreadsheet.
+ */
+export function postingPrice(option: Pick<Offer, "postsPerWeek">, pkg: Pick<Offer, "postsPerWeek"> | null | undefined, s: PricingSettings) {
+  const diff = (option.postsPerWeek ?? 0) - (pkg?.postsPerWeek ?? 0);
+  return Math.round((diff * WEEKS * (s.hoursPerPost ?? DEFAULT_HOURS_PER_POST) * (s.hourlyRate ?? DEFAULT_HOURLY)) / 5) * 5;
+}
 
 export type QuoteLine = Item & { group?: string; once?: boolean };
 export type QuoteOption = { id: string; label: string; lines: QuoteLine[]; monthly?: number | null; oneTime?: number | null };
@@ -197,6 +239,8 @@ export function cleanSettings(v: unknown): PricingSettings | null {
   if ("margin" in s) { const m = num(s.margin, 0.9); out.margin = m; }
   if ("teamHours" in s) out.teamHours = numMap(s.teamHours, 168);
   if ("clients" in s) out.clients = numMap(s.clients, 1000);
+  if ("hourlyRate" in s) out.hourlyRate = num(s.hourlyRate, 10_000);
+  if ("hoursPerPost" in s) out.hoursPerPost = num(s.hoursPerPost, 50);
   return Object.keys(out).length ? out : null;
 }
 
@@ -212,6 +256,10 @@ export function cleanOffers(v: unknown): Offer[] | null {
       ...(typeof x.note === "string" && x.note ? { note: str(x.note, 1000) } : {}),
       items: cleanItems(x.items).map(({ id: i, label, hours, cost }) => ({ id: i, label, hours, ...(cost ? { cost } : {}) })),
       ...(typeof x.group === "string" && GROUPS.some((g) => g.id === x.group) ? { group: x.group } : {}),
+      ...(x.hourly === true ? { hourly: true } : {}),
+      ...(num(x.postsPerWeek, 50) !== undefined && x.postsPerWeek !== null && x.postsPerWeek !== "" ? { postsPerWeek: num(x.postsPerWeek, 50) } : {}),
+      ...(x.unit === "hour" ? { unit: "hour" as const } : {}),
+      ...(Array.isArray(x.requires) ? { requires: x.requires.filter((r): r is string => typeof r === "string").slice(0, 10).map((r) => r.slice(0, 40)) } : {}),
     };
   });
 }
@@ -237,8 +285,11 @@ export function cleanQuote(v: unknown): Quote | null {
       return {
         id: id(x.id), label: str(x.label, 160) || "Item", group: str(x.group, 40) || "addons",
         kind: x.kind === "one_time" ? "one_time" as const : "monthly" as const,
-        price: x.price === null || x.price === undefined || x.price === "" ? null : num(x.price) ?? null,
+        // A price can be negative: fewer posts than the package includes takes money off.
+        price: x.price === null || x.price === undefined || x.price === "" ? null : (() => { const n = Number(x.price); return Number.isFinite(n) && Math.abs(n) <= 10_000_000 ? Math.round(n * 100) / 100 : null; })(),
         ...(typeof x.offerId === "string" ? { offerId: str(x.offerId, 40) } : {}),
+        ...(typeof x.autoFor === "string" ? { autoFor: str(x.autoFor, 40) } : {}),
+        ...(x.unit === "hour" ? { unit: "hour" as const, qty: Math.max(1, Math.min(100, Math.round(num(x.qty, 100) ?? 1))) } : {}),
         ...(Array.isArray(x.includes) ? { includes: x.includes.slice(0, 40).map((i) => str(i, 200)).filter(Boolean) } : {}),
       };
     });

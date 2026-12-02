@@ -44,8 +44,8 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
     const q = p.quotes.find((x) => x.id === sp.quote);
     if (!q) notFound();
     // Quotes from before the builder keep their own editor.
-    body = q.picks ? <QuoteBuilder key={q.id} catalog={p.offers} clients={clients} initial={q} /> : <QuoteEditor key={q.id} initial={q} offers={p.offers} r={r} />;
-  } else body = <QuoteBuilder key="new" catalog={p.offers} clients={clients} />;
+    body = q.picks ? <QuoteBuilder key={q.id} catalog={p.offers} clients={clients} initial={q} settings={p.settings} /> : <QuoteEditor key={q.id} initial={q} offers={p.offers} r={r} />;
+  } else body = <QuoteBuilder key="new" catalog={p.offers} clients={clients} settings={p.settings} />;
   const current: View = sp.quote ? "build" : view;
 
   return (

@@ -3,7 +3,7 @@ import path from "node:path";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import { pdfSafe, wrap } from "./answersPdf";
 import { pdfBrand, titleCase } from "./pdfBrand";
-import { optionSummary, quoteTotals, type Quote, type Rates } from "./pricing";
+import { optionSummary, pickTotal, quoteTotals, type Quote, type Rates } from "./pricing";
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 });
 
@@ -123,25 +123,31 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
     y -= 22;
     for (const p of rows) {
       const inc = (p.includes ?? []).filter(Boolean);
-      room(30 + Math.min(inc.length, 12) * 13);
+      room(44);
       y -= 6;
       page.drawRectangle({ x: M, y: y - 24, width, height: 26, color: b.tint });
-      textAt(p.label, M + 12, y - 16, b.label, 11);
-      rightAt(p.price === null ? "To be confirmed" : `${money(p.price)}${kind === "monthly" ? " / month" : ""}`, W - M - 12, y - 16, b.label, 11);
+      const hrs = p.unit === "hour" ? ` · ${p.qty ?? 1} hour${(p.qty ?? 1) === 1 ? "" : "s"} at ${money(p.price ?? 0)}` : "";
+      textAt(`${p.label}${hrs}`, M + 12, y - 16, b.label, 11);
+      rightAt(p.price === null ? "To be confirmed" : `${money(pickTotal(p))}${kind === "monthly" ? " / month" : ""}`, W - M - 12, y - 16, b.label, 11);
       y -= 40;
-      // What's included, in two columns when there's a lot.
+      // Every deliverable, in two columns when there are a lot. Long ones wrap; nothing is cut off.
       const cols = inc.length > 6 ? 2 : 1;
       const colW = (width - 24) / cols;
       const perCol = Math.ceil(inc.length / cols);
-      inc.forEach((item, i) => {
-        const c = Math.floor(i / perCol), r = i % perCol;
-        const x = M + 14 + c * colW, yy = y - r * 13;
-        page.drawCircle({ x: x + 2, y: yy + 3, size: 1.6, color: b.ink });
-        let t = pdfSafe(item, b.body);
-        while (t.length > 1 && b.body.widthOfTextAtSize(t, 9.5) > colW - 16) t = t.slice(0, -1);
-        page.drawText(t === pdfSafe(item, b.body) ? t : `${t.trimEnd()}…`, { x: x + 9, y: yy, size: 9.5, font: b.body, color: b.ink });
-      });
-      y -= perCol * 13 + 10;
+      const wrapped = inc.map((item) => wrap(pdfSafe(item, b.body), b.body, 9.5, colW - 16));
+      const colHeight = (c: number) => wrapped.slice(c * perCol, (c + 1) * perCol).reduce((n, lines) => n + lines.length * 12 + 2, 0);
+      const blockH = Math.max(0, ...Array.from({ length: cols }, (_, c) => colHeight(c)));
+      room(blockH + 4);
+      for (let c = 0; c < cols; c++) {
+        let yy = y;
+        for (const lines of wrapped.slice(c * perCol, (c + 1) * perCol)) {
+          const x = M + 14 + c * colW;
+          page.drawCircle({ x: x + 2, y: yy + 3, size: 1.6, color: b.ink });
+          lines.forEach((line, li) => page.drawText(line, { x: x + 9, y: yy - li * 12, size: 9.5, font: b.body, color: b.ink }));
+          yy -= lines.length * 12 + 2;
+        }
+      }
+      y -= blockH + 10;
     }
     y -= 18;
   };
