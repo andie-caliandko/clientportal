@@ -156,6 +156,7 @@ export default async function Dashboard() {
 
           {google.calendarId && (
             <>
+              <hr className="dash-divider" />
               <h3 className="dash-sub">Coming up · {google.calendarName ?? "due dates"}</h3>
               {dueDates.length ? (
                 <ul className="list">

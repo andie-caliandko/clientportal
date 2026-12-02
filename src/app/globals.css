@@ -1656,3 +1656,5 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 .client-task-list .task-actions button { font-size: .72rem; padding: .15em .55em; }
 .more-tasks summary { cursor: pointer; font-size: .85rem; color: var(--head); font-weight: 500; padding: 4px 2px; }
 .more-tasks[open] summary { margin-bottom: 10px; }
+/* Dashboard: a sage line between this week's tasks and the C&K due dates. */
+.dash-divider { border: 0; height: 4px; border-radius: 999px; background: var(--sage); margin: 10px 0 2px; }
