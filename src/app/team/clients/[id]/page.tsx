@@ -333,13 +333,27 @@ export default async function ClientDetail({
               </div>
             )}
             {g.list.length || g.approvals.length ? (
-              <div className="board client-task-list">
-                {g.approvals.map((c) => <ApprovalCard key={c.id} cal={c} clientName={client.name} timeZone={tz} showClient={false} canEdit={canEdit} />)}
-                {g.list.map((t) => (
-                  <TaskCard key={t.id} task={t} clientName={client.name}
-                    showClientChip={false} personName={(uid) => names.get(uid)} colorOf={(uid) => colors.get(uid)} timeZone={tz} canEdit={canEdit} />
-                ))}
-              </div>
+              (() => {
+                // Compact cards: the first five, the rest one click away.
+                const cards = [
+                  ...g.approvals.map((c) => <ApprovalCard key={c.id} cal={c} clientName={client.name} timeZone={tz} showClient={false} canEdit={canEdit} />),
+                  ...g.list.map((t) => (
+                    <TaskCard key={t.id} task={t} clientName={client.name}
+                      showClientChip={false} personName={(uid) => names.get(uid)} colorOf={(uid) => colors.get(uid)} timeZone={tz} canEdit={canEdit} />
+                  )),
+                ];
+                return (
+                  <div className="board client-task-list">
+                    {cards.slice(0, 5)}
+                    {cards.length > 5 && (
+                      <details className="more-tasks">
+                        <summary>Show {cards.length - 5} more</summary>
+                        <div className="board client-task-list">{cards.slice(5)}</div>
+                      </details>
+                    )}
+                  </div>
+                );
+              })()
             ) : (
               <p className="note">{g.key === "client" ? (stepsLeft.length ? "No other tasks for them right now." : `Nothing assigned to ${client.name} right now.`) : "No open team tasks."}</p>
             )}
