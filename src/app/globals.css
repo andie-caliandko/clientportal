@@ -1822,3 +1822,45 @@ main select.sel:not(.field select):not(.tdet select):focus-visible { outline: no
 /* The status pill takes the status color: blue in progress, client color when waiting. */
 .tdet select.tdet-section.st-doing { color: var(--prog); background-color: var(--prog-soft); border-color: var(--prog); }
 .tdet select.tdet-section.st-waiting { color: var(--accent); background-color: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+
+/* ---------- Sleek boxes everywhere ----------
+   Cards and tiles float on a soft shadow instead of an outline, with less padding and smaller numbers. */
+:root { --lift: 0 1px 2px rgb(30 35 30 / .05), 0 4px 14px rgb(30 35 30 / .05); --lift-hover: 0 2px 4px rgb(30 35 30 / .07), 0 10px 24px rgb(30 35 30 / .08); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --lift: 0 1px 2px rgb(0 0 0 / .35), 0 4px 14px rgb(0 0 0 / .25); --lift-hover: 0 2px 4px rgb(0 0 0 / .4), 0 10px 24px rgb(0 0 0 / .35); } }
+:root[data-theme="dark"] { --lift: 0 1px 2px rgb(0 0 0 / .35), 0 4px 14px rgb(0 0 0 / .25); --lift-hover: 0 2px 4px rgb(0 0 0 / .4), 0 10px 24px rgb(0 0 0 / .35); }
+
+.panel { border-color: transparent; box-shadow: var(--lift); border-radius: 16px; padding: 18px 20px; gap: 12px; }
+.panel h2 { font-size: 1.35rem; }
+.modal .panel, .modal > .panel, .modal form.panel, .panel .panel { box-shadow: none; }
+.panel .panel { border-color: color-mix(in srgb, var(--line) 70%, transparent); }
+@media (max-width: 640px) { .panel { padding: 16px; } }
+
+.stat { border-color: transparent; box-shadow: var(--lift); border-radius: 14px; padding: 12px 14px; }
+.stat b { font-size: 1.9rem; }
+.stats > .stat:has(> b:first-child) { padding: 12px 14px 14px; gap: 6px; }
+.stats > .stat:has(> b:first-child) > b { font-size: 1.85rem; }
+.stats > .stat:has(> b:first-child) > span { min-height: 0; }
+.stats > a.stat:hover, button.stat:hover, a.stat:hover { border-color: transparent; box-shadow: var(--lift-hover); }
+.ceo-totals .stat b { font-size: 2.2rem; }
+.panel .stat { box-shadow: none; background: var(--surface-2); }
+
+/* Monthly close-out tiles: compact, with quiet inline number fields. */
+.trk-revenue { gap: 10px; }
+.trk-revenue .stat { gap: 4px; }
+.trk-revenue .stat > span { font-size: .8rem; }
+.trk-revenue .stat b { font-size: 1.6rem; }
+.trk-revenue .stat.calc, .prc-rates .stat.calc { background: color-mix(in srgb, var(--sage) 55%, var(--surface)); }
+.trk-revenue .trk-num .input, main:has(.lyt-new) .trk-revenue .trk-num .input {
+  font-family: var(--serif); font-size: 1.45rem; padding: .15em .4em; border-radius: 8px;
+  border: 1px solid transparent; background: color-mix(in srgb, var(--surface-2) 60%, transparent); box-shadow: none;
+}
+.trk-revenue .trk-num .input:hover { border-color: var(--line); }
+.trk-revenue .trk-num .input:focus { border-color: var(--head); background: var(--surface); }
+.trk-revenue .linkish { font-size: .8rem; }
+
+/* Touch point counters: slim chips with small round steppers. */
+.tp-counters { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.tp-counter { padding: 6px 8px 6px 12px; border-radius: 10px; font-weight: 500; font-size: .88rem; background: var(--surface); box-shadow: var(--lift); }
+.tp-step { gap: 6px; }
+.tp-step b { font-size: .98rem; }
+.tp-step button { width: 26px; height: 26px; font-size: .95rem; border-color: transparent; background: var(--surface-2); }
