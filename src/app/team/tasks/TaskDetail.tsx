@@ -8,7 +8,7 @@ import { isClientFacing } from "@/lib/tasks";
 import { repeatLabel } from "@/lib/recurring";
 import { deleteTask } from "../actions";
 import { ConfirmButton, EditTaskForm } from "../TeamForms";
-import { DeleteTaskInModal } from "./TaskModal";
+import { DeleteTaskInModal, MarkComplete } from "./TaskModal";
 import { FilePreview } from "@/app/portal/FilePreview";
 
 const SOURCE: Record<string, string> = {
@@ -47,18 +47,25 @@ export async function TaskDetail({ id, inModal = false }: { id: string; inModal?
     : task.client_id && isClientFacing(task) && !task.assignee_id
       ? "client:all"
       : task.assignee_id ? `team:${task.assignee_id}` : `team:${userId}`;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: agency.timezone }).format(new Date());
   const created = new Date(task.created_at).toLocaleString("en-US", { timeZone: agency.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (
     <section style={{ display: "grid", gap: 18, maxWidth: 760 }}>
       {!inModal && <Link href="/team" className="note">← All tasks</Link>}
-      <div>
-        <p className="eyebrow">{SOURCE[task.source] ?? task.source} · {created}{repeatLabel(task.repeat) ? ` · Repeats ${repeatLabel(task.repeat)!.toLowerCase()}` : ""}</p>
-        {inModal ? <h2 style={{ fontSize: "1.9rem", marginTop: 4 }}>{task.title}</h2> : <h1 style={{ fontSize: "2.4rem", marginTop: 6 }}>{task.title}</h1>}
+      <div className="tdet-top">
+        {canEdit && <MarkComplete id={task.id} title={task.title} done={task.status === "done"} inModal={inModal} />}
+        <div className="tdet-tags">
+          {(task.auto || !task.created_by) && <span className="tdet-tag auto">Added automatically</span>}
+          {repeatLabel(task.repeat) && <span className="tdet-tag repeat">↻ Repeats {repeatLabel(task.repeat)!.toLowerCase()}</span>}
+          {task.status === "doing" && <span className="tdet-tag">In progress</span>}
+        </div>
+        <p className="note tdet-source">
+          {SOURCE[task.source] ?? task.source} · {created}
+          {task.created_by && <> · Created by <b>{names.get(task.created_by) ?? "a former teammate"}</b></>}
+        </p>
       </div>
-      <p className="note">
-        {task.created_by ? <>Created by <b>{names.get(task.created_by) ?? "a former teammate"}</b></> : "Created automatically"}
-      </p>
+      {!inModal && <h1 className="sr-only">{task.title}</h1>}
       {!canEdit && <p className="readonly">View only. Creators can see tasks but can&apos;t change them.</p>}
       {task.client_assignee_id && (
         <p className="note">
@@ -79,6 +86,8 @@ export async function TaskDetail({ id, inModal = false }: { id: string; inModal?
           people={people}
           readOnly={!canEdit}
           closeOnSave={inModal}
+          today={today}
+          isNew={Date.parse(task.created_at) >= Date.now() - 2 * 86_400_000}
         />
       </div>
       {canEdit && (inModal ? <DeleteTaskInModal id={task.id} /> : (

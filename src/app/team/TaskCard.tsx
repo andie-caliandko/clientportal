@@ -62,6 +62,7 @@ export function TaskCard({ task: t, clientName, showClientChip = true, personNam
           {showClientChip && clientName && <span className={`t-client ${clientFacing ? "waiting" : ""}`}>{clientName}</span>}
           {t.status === "doing" && <span className="t-doing">In progress</span>}
           {clientFacing && <span className="t-flag">{clientPerson ? "Client task" : "Waiting on client"}</span>}
+          {(t.auto || !t.created_by) && <span className="t-auto" title="Added automatically">Auto</span>}
           {repeat && <span className="t-repeat" title={`Repeats: ${repeat}`}>↻ {repeat}</span>}
           {t.note && <span className="t-has-note" title="Has notes" aria-label="Has notes">≡</span>}
         </div>

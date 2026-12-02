@@ -1740,3 +1740,45 @@ h1, h2, h3, h4, h5, h6, legend, th, summary, [role="tab"], .nav a, .tabs a, .tab
 .lane .t-side { grid-column: 2; justify-content: space-between; }
 .lane .t-side .t-avatar { width: 22px; height: 22px; font-size: .6rem; }
 .lane .t-due { min-width: 0; }
+
+/* Task pop-up, laid out like a task app: title, then label / value rows, then the description. */
+.tdet-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.tdet-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tdet-tags:empty { display: none; }
+.tdet-tag { font-size: .74rem; font-weight: 500; padding: .25em .75em; border-radius: 999px; background: var(--soft); color: var(--head); }
+.tdet-tag.auto { background: var(--who-2, var(--soft)); color: var(--who-2-ink, var(--head)); }
+.tdet-tag.repeat { background: var(--accent-soft); color: var(--accent); }
+.tdet-source { flex-basis: 100%; }
+.mark-complete { display: inline-flex; align-items: center; gap: 8px; padding: .45em 1em .45em .55em; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; font-size: .88rem; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.mark-complete span { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; font-size: .68rem; }
+.mark-complete:hover, .mark-complete:focus-visible { background: var(--ok); border-color: var(--ok); color: #fff; }
+.mark-complete.is-done { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.mark-complete.is-done:hover { background: var(--surface); color: var(--ink-2); border-color: var(--line); }
+.tdet { display: grid; gap: 16px; }
+.tdet-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; min-width: 0; }
+.tdet-title { font-family: var(--serif, inherit); font-size: 1.9rem; line-height: 1.2; font-weight: 400; border: 1px solid transparent; border-radius: 10px; padding: 4px 8px; margin: 0 -8px 10px; background: transparent; color: var(--head); width: calc(100% + 16px); }
+.tdet-title:hover { border-color: var(--line); }
+.tdet-title:focus { outline: none; border-color: var(--head); background: var(--surface); }
+.tdet-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 46px; }
+.tdet-row > label { font-size: .9rem; color: var(--ink-2); }
+.tdet-val { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.tdet-plain { border: 1px solid transparent; background-color: transparent; border-radius: 8px; padding: .4em .6em; font-size: .95rem; color: var(--ink); max-width: 100%; }
+.tdet-plain:hover { border-color: var(--line); }
+.tdet-plain:focus { border-color: var(--head); outline: none; }
+.tdet-section { border: 1.5px solid var(--head); border-radius: 10px; padding: .4em 2em .4em .8em; font-size: .9rem; color: var(--head); background-color: var(--surface); }
+.tdet-section:disabled { opacity: .7; }
+.tdet-cal { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; color: var(--ink-2); flex: none; }
+.tdet-due.late, .tdet-due.late .tdet-date { color: var(--crit); }
+.tdet-due.late .tdet-cal { color: var(--crit); }
+.tdet-due.soon .tdet-cal, .tdet-due.soon .tdet-date { color: var(--warn); }
+.tdet-x { border: 0; background: transparent; color: var(--ink-2); font-size: 1.2rem; line-height: 1; padding: 4px 6px; cursor: pointer; border-radius: 6px; }
+.tdet-x:hover { background: var(--soft); }
+.tdet-desc { display: grid; gap: 8px; margin-top: 14px; }
+.tdet-desc label { font-weight: 600; color: var(--head); }
+.tdet-desc textarea { min-height: 140px; }
+.t-auto { padding: .05em .5em; border-radius: 999px; background: var(--who-2); color: var(--who-2-ink); font-size: .68rem; }
+@media (max-width: 520px) { .tdet-row { grid-template-columns: 1fr; gap: 2px; min-height: 0; padding-block: 4px; } .tdet-title { font-size: 1.5rem; } }
+.tdet .sel.tdet-plain, .tdet .tdet-plain { width: auto; border-color: transparent; background-color: transparent; box-shadow: none; }
+.tdet .sel.tdet-plain:hover, .tdet .tdet-plain:hover { border-color: var(--line); }
+.tdet .sel.tdet-plain:focus, .tdet .tdet-plain:focus { border-color: var(--head); }
+.tdet .sel.tdet-section { width: auto; }

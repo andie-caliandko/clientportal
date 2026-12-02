@@ -505,16 +505,34 @@ export function DeleteClientForm({ clientId, name }: { clientId: string; name: s
   );
 }
 
-export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = false }: {
+/** The board's columns, as a task's "section" in the pop-up. Date columns set the due date. */
+const SECTIONS = [
+  { key: "recent", label: "Recently Assigned" },
+  { key: "overdue", label: "Overdue" },
+  { key: "today", label: "Due Today" },
+  { key: "week", label: "Next 7 Days" },
+  { key: "later", label: "Due Later" },
+  { key: "waiting", label: "Waiting On Client" },
+] as const;
+
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = false, today, isNew = false }: {
   task: { id: string; title: string; status: string; note: string; client: string; assignee: string; due: string; repeat?: string | null };
   clients: Opt[];
   people: TaskPeople;
   readOnly: boolean;
   /** In the task pop-up: close it after saving and refresh the page behind. */
   closeOnSave?: boolean;
+  /** yyyy-mm-dd in the agency's time zone. */
+  today: string;
+  /** Added in the last two days (the Recently Assigned column). */
+  isNew?: boolean;
 }) {
   const [client, setClient] = useState(task.client);
   const [assignee, setAssignee] = useState(task.assignee);
+  const [due, setDue] = useState(task.due);
+  const [waiting, setWaiting] = useState(task.status === "waiting");
   const [state, action, pending] = useActionState(updateTask, {});
   const router = useRouter();
   useEffect(() => {
@@ -526,38 +544,37 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
   const team = people.team.filter((m) => !client || m.role === "admin" || people.onClient[client]?.includes(m.user_id));
   const contacts = client ? people.contacts[client] ?? [] : [];
   const clientName = clients.find((c) => c.id === client)?.name;
+  const forClient = assignee.startsWith("client:");
+
+  // Same rules as the board: waiting wins, then late, then today, then new, then the date.
+  const section = forClient || waiting ? "waiting"
+    : due && due < today ? "overdue"
+    : due === today ? "today"
+    : isNew ? "recent"
+    : due && due <= addDays(today, 6) ? "week"
+    : "later";
+  const moveTo = (key: string) => {
+    setWaiting(key === "waiting");
+    if (key === "today") setDue(today);
+    if (key === "week" && !(due > today && due <= addDays(today, 6))) setDue(addDays(today, 1));
+    if (key === "later" && !(due > addDays(today, 6) || !due)) setDue(addDays(today, 14));
+  };
+  // Leaving Waiting On Client puts it back to do; otherwise the status stays as it was.
+  const status = waiting ? "waiting" : task.status === "waiting" ? "todo" : task.status;
+  const dueLabel = due ? new Date(`${due}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) : null;
 
   return (
-    <form action={action} style={{ display: "grid", gap: 14 }}>
+    <form action={action} className="tdet">
       <input type="hidden" name="id" value={task.id} />
-      <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 14 }}>
-        <div className="field"><label htmlFor="e-title">Task</label><input className="input" id="e-title" name="title" defaultValue={task.title} required /></div>
-        <div className="row">
-          <div className="field"><label htmlFor="e-status">Status</label>
-            <select className="sel" id="e-status" name="status" defaultValue={task.status}>
-              <option value="todo">To do</option>
-              <option value="doing">In progress</option>
-              <option value="waiting">Waiting on client</option>
-              <option value="done">Done</option>
-            </select></div>
-          <div className="field"><label htmlFor="e-due">Due</label><input className="input" id="e-due" name="due" type="date" defaultValue={task.due} /></div>
-          {!assignee.startsWith("client:") && (
-            <div className="field"><label htmlFor="e-repeat">Repeats</label>
-              <select className="sel" id="e-repeat" name="repeat" defaultValue={task.repeat ?? ""}>
-                <option value="">Doesn&apos;t repeat</option>
-                {REPEATS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-              </select></div>
-          )}
-        </div>
-        <div className="row">
-          <div className="field"><label htmlFor="e-client">Client</label>
-            <select className="sel" id="e-client" name="client" value={client}
-              onChange={(e) => { setClient(e.target.value); if (assignee.startsWith("client:")) setAssignee(`team:${people.me}`); }}>
-              <option value="">No client</option>
-              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select></div>
-          <div className="field"><label htmlFor="e-who">Assigned to</label>
-            <select className="sel" id="e-who" name="assignee" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+      <input type="hidden" name="status" value={status} />
+      <fieldset disabled={readOnly} className="tdet-fields">
+        <label className="sr-only" htmlFor="e-title">Task</label>
+        <input className="tdet-title" id="e-title" name="title" defaultValue={task.title} required />
+
+        <div className="tdet-row">
+          <label htmlFor="e-who">Assignee</label>
+          <div className="tdet-val">
+            <select className="sel tdet-plain" id="e-who" name="assignee" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
               {contacts.length > 0 && (
                 <optgroup label={clientName}>
                   {contacts.length > 1 && <option value="client:all">Everyone at {clientName} (client)</option>}
@@ -567,11 +584,55 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
               <optgroup label="Team">
                 {team.map((m) => <option key={m.user_id} value={`team:${m.user_id}`}>{m.display_name}{m.user_id === people.me ? " (me)" : ""}</option>)}
               </optgroup>
-            </select></div>
+            </select>
+            <label className="sr-only" htmlFor="e-section">Column</label>
+            <select className="sel tdet-section" id="e-section" value={section} disabled={forClient} onChange={(e) => moveTo(e.target.value)}
+              title={forClient ? "Tasks assigned to the client stay in Waiting On Client." : "Move it to another column"}>
+              {SECTIONS.filter((x) => (x.key !== "overdue" && x.key !== "recent") || x.key === section).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+            </select>
+          </div>
         </div>
-        <div className="field"><label htmlFor="e-note">Note</label>
-          <textarea className="input" id="e-note" name="note" defaultValue={task.note} style={{ minHeight: 110 }}
-            placeholder="Details, links, anything the assignee needs" /></div>
+
+        <div className="tdet-row">
+          <label htmlFor="e-due">Due date</label>
+          <div className={`tdet-val tdet-due ${section === "overdue" ? "late" : section === "today" ? "soon" : ""}`}>
+            <span className="tdet-cal" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="5" width="16" height="15" rx="2.5" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>
+            </span>
+            <input className="tdet-plain tdet-date" id="e-due" name="due" type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-describedby="e-due-said" />
+            <span id="e-due-said" className="sr-only">{dueLabel ?? "No due date"}</span>
+            {due && !readOnly && <button type="button" className="tdet-x" aria-label="Remove the due date" onClick={() => setDue("")}>×</button>}
+          </div>
+        </div>
+
+        <div className="tdet-row">
+          <label htmlFor="e-client">Client</label>
+          <div className="tdet-val">
+            <select className="sel tdet-plain" id="e-client" name="client" value={client}
+              onChange={(e) => { setClient(e.target.value); if (assignee.startsWith("client:")) setAssignee(`team:${people.me}`); }}>
+              <option value="">No client</option>
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {!forClient && (
+          <div className="tdet-row">
+            <label htmlFor="e-repeat">Repeats</label>
+            <div className="tdet-val">
+              <select className="sel tdet-plain" id="e-repeat" name="repeat" defaultValue={task.repeat ?? ""}>
+                <option value="">Doesn&apos;t repeat</option>
+                {REPEATS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+              </select>
+            </div>
+          </div>
+        )}
+
+        <div className="tdet-desc">
+          <label htmlFor="e-note">Description</label>
+          <textarea className="input" id="e-note" name="note" defaultValue={task.note}
+            placeholder="Details, links, anything the assignee needs" />
+        </div>
       </fieldset>
       {state.error && <p className="error">{state.error}</p>}
       {state.ok && <p className="flash">{state.ok}</p>}
