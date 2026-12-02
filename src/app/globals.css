@@ -1919,3 +1919,13 @@ main .tp-table select.sel { padding-right: 2em; font-weight: 400; color: var(--i
 .tp-count { width: 3.2ch; min-width: 3.2ch; field-sizing: content; text-align: center; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; font-weight: 600; font-size: .98rem; color: var(--head); font-variant-numeric: tabular-nums; padding: 2px 4px; }
 .tp-count:hover { border-color: var(--line); }
 .tp-count:focus { outline: none; border-color: var(--head); background: var(--surface); }
+
+/* Your goals on the monthly close-out. */
+.mg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mg-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); }
+.mg-text { display: grid; gap: 6px; min-width: 0; }
+.mg-text b { font-weight: 600; color: var(--head); font-size: .92rem; }
+.mg-bar { display: block; height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--sage) 60%, var(--surface)); overflow: hidden; max-width: 320px; }
+.mg-bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+.mg-num { font-size: .82rem; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 600px) { .mg-list li { grid-template-columns: auto minmax(0, 1fr) auto; } .mg-num { display: none; } }

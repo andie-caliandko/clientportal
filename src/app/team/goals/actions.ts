@@ -5,6 +5,9 @@ import { periodStart, type Period } from "@/lib/goals";
 import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
+// Goals show on the Goals page, the Dashboard and the owner's monthly close-out.
+const revalidateGoals = () => { revalidatePath("/team/goals"); revalidatePath("/team/home"); revalidatePath("/team/ceo/tracker"); };
+
 type Result = { error?: string; ok?: string };
 const num = (v: FormDataEntryValue | null) => {
   const t = String(v ?? "").replace(/[$,%\s]/g, "");
@@ -34,18 +37,18 @@ export async function saveGoal(_: Result, form: FormData): Promise<Result> {
     ? await supabase.from("team_goals").update(row).eq("id", id).eq("user_id", v.userId)
     : await supabase.from("team_goals").insert({ ...row, agency_id: v.agency.id, user_id: v.userId });
   if (error) return { error: "That goal couldn't be saved." };
-  revalidatePath("/team/goals");
+  revalidateGoals();
   return { ok: id ? "Saved." : "Goal added." };
 }
 
 export async function setGoalDone(id: string, done: boolean) {
   const v = await requireTeam();
   await (await createClient()).from("team_goals").update({ done }).eq("id", id).eq("user_id", v.userId);
-  revalidatePath("/team/goals");
+  revalidateGoals();
 }
 
 export async function deleteGoal(id: string) {
   const v = await requireTeam();
   await (await createClient()).from("team_goals").delete().eq("id", id).eq("user_id", v.userId);
-  revalidatePath("/team/goals");
+  revalidateGoals();
 }

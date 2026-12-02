@@ -9,6 +9,7 @@ import { MonthView } from "./MonthView";
 import { loadMoney } from "../money.server";
 import { MonthSwitch } from "@/app/MonthSwitch";
 import { MoneyIn, PastRevenue } from "../MoneyIn";
+import { MonthGoals } from "./MonthGoals";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +28,14 @@ export default async function MonthlyCloseOut({ searchParams }: { searchParams: 
   const years = [...new Set([String(Number(thisYear) - 1), thisYear, String(Number(thisYear) + 1), month.slice(0, 4)])].sort();
 
   const supabase = await createClient();
-  const [m, money, { data: members }, { data: clients }] = await Promise.all([
+  const [m, money, { data: members }, { data: clients }, { data: goals }] = await Promise.all([
     loadMonth(agency.id, month),
     loadMoney(agency, month, today),
     supabase.from("agency_members").select("user_id, display_name").eq("agency_id", agency.id).neq("user_id", agency.owner_id ?? "").order("display_name"),
     supabase.from("clients").select("account_manager_id").is("archived_at", null),
+    // Only your own goals, not your team's.
+    supabase.from("team_goals").select("id, title, target, progress, done, note").eq("agency_id", agency.id).eq("user_id", userId)
+      .eq("period", "month").eq("period_start", `${month}-01`).order("created_at"),
   ]);
   const managed = Object.fromEntries((members ?? []).map((x) => [x.user_id, (clients ?? []).filter((c) => c.account_manager_id === x.user_id).length]));
 
@@ -49,6 +53,7 @@ export default async function MonthlyCloseOut({ searchParams }: { searchParams: 
       </div>
       <MonthView key={month} month={month} initial={m.data} initialDaily={m.daily} days={m.days} income={m.income} today={today}
         members={members ?? []} managed={managed}
+        goals={<MonthGoals goals={goals ?? []} month={month} today={today} />}
         moneyIn={<MoneyIn agency={agency} userId={userId} month={month} today={today} m={money} />} />
       <PastRevenue m={money} />
     </section>

@@ -11,12 +11,14 @@ import { TeamPay } from "../TeamPay";
 import { TouchPoints } from "../TouchPoints";
 import type { TeamLine } from "@/lib/teamPay";
 
-export function MonthView({ month, initial, initialDaily, days, income, today, members, managed, moneyIn }: {
+export function MonthView({ month, initial, initialDaily, days, income, today, members, managed, moneyIn, goals }: {
   month: string; initial: MonthData; initialDaily: Daily; days: number; income: IncomeRow[]; today: string;
   /** Teammates and how many accounts each manages, for team pay. */
   members: { user_id: string; display_name: string }[]; managed: Record<string, number>;
   /** Money in (clients, fees, invoices), rendered on the server. */
   moneyIn: React.ReactNode;
+  /** Your own goals for the month, rendered on the server. */
+  goals: React.ReactNode;
 }) {
   const { data: d, save, state, setState, setData } = useSheet<MonthData>(month, initial);
   const [daily, setDailyState] = useState<Daily>(initialDaily);
@@ -72,6 +74,8 @@ export function MonthView({ month, initial, initialDaily, days, income, today, m
               <small className="note">Nothing marked paid this month, so you can type it in.</small></div>}
         <div className="stat calc"><span>Profit margin</span><b>{fmtPct(s.margin)}</b></div>
       </section>
+
+      {goals}
 
       <TouchPoints day={`${month}-${String(logDay).padStart(2, "0")}`}
         mode={tpMode} onMode={setTpMode}
