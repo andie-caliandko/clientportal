@@ -157,8 +157,11 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
       if (p.unit === "hour") {
         const n = p.qty ?? 1;
         add(`${n} extra hour${n === 1 ? "" : "s"} of ${p.label.replace(/^extra hour:\s*/i, "").toLowerCase()} on your shoot day`);
-      } else if (p.includes?.length) p.includes.forEach(add);
-      else add(p.label);
+      } else {
+        // The add-on's name first ("Quarterly content shoots"), then what it covers.
+        add(p.label);
+        (p.includes ?? []).forEach(add);
+      }
     }
     const total = quoteTotals(monthly).monthly;
     block(pkg?.label ?? "Your Monthly Package", monthly.some((p) => p.price === null) && !total ? "To be confirmed" : `${money(total)} / month`, deliverables);
