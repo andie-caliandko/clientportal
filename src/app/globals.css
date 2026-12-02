@@ -1695,3 +1695,26 @@ h1, h2, h3, h4, h5, h6, legend, th, summary, [role="tab"], .nav a, .tabs a, .tab
 .task.t-row.overdue .task-link { color: inherit; }
 .task.t-row.client-task { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .client-task-list .task.t-row { padding: 8px 10px; }
+
+/* Task rows float: no outline, a soft lift, and a little more on hover. */
+.task.t-row, .task.t-row.overdue, .task.t-row.due-today, .task.t-row.client-task {
+  border: 1px solid transparent; background: var(--surface);
+  box-shadow: 0 1px 2px rgb(30 35 30 / .06), 0 3px 10px rgb(30 35 30 / .05);
+  transition: box-shadow .15s, transform .15s;
+}
+.task.t-row:hover { border-color: transparent; transform: translateY(-1px); box-shadow: 0 2px 4px rgb(30 35 30 / .07), 0 8px 20px rgb(30 35 30 / .08); }
+.task.t-row.client-task { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 55%, transparent), 0 1px 2px rgb(30 35 30 / .06), 0 3px 10px rgb(30 35 30 / .05); }
+.board .col { background: color-mix(in srgb, var(--surface-2) 70%, transparent); padding: 10px; gap: 7px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .task.t-row { box-shadow: 0 1px 2px rgb(0 0 0 / .35), 0 3px 10px rgb(0 0 0 / .25); } }
+:root[data-theme="dark"] .task.t-row { box-shadow: 0 1px 2px rgb(0 0 0 / .35), 0 3px 10px rgb(0 0 0 / .25); }
+@media (prefers-reduced-motion: reduce) { .task.t-row, .task.t-row:hover { transition: none; transform: none; } }
+
+/* Undo toast after marking a task done. */
+.undo-stack { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: grid; gap: 8px; z-index: 60; width: min(440px, calc(100vw - 32px)); }
+.undo-toast { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--head); color: var(--bg); box-shadow: 0 8px 28px rgb(0 0 0 / .22); font-size: .88rem; animation: undo-in .18s ease-out; }
+.undo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo-check { width: 20px; height: 20px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; font-size: .7rem; flex: none; }
+.undo-toast button { background: transparent; color: inherit; border: 1px solid color-mix(in srgb, var(--bg) 45%, transparent); border-radius: 8px; padding: .3em .85em; font-weight: 600; cursor: pointer; }
+.undo-toast button:hover, .undo-toast button:focus-visible { background: color-mix(in srgb, var(--bg) 15%, transparent); }
+@keyframes undo-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .undo-toast { animation: none; } }

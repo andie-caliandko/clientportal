@@ -3,31 +3,35 @@
 import { createContext, useContext, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setTaskStatus } from "./actions";
+import { queueDone } from "./UndoDone";
 
 // Drag task cards between columns (To do, In progress, Waiting on client) or
 // onto Done. The buttons on each card still work for phones and keyboards.
 
-type Ctx = { dragging: string | null; setDragging: (id: string | null) => void; enabled: boolean; drop: (status: string) => void; gone: Set<string> };
+type Ctx = { dragging: string | null; setDragging: (id: string | null) => void; enabled: boolean; drop: (status: string) => void };
 const DragCtx = createContext<Ctx | null>(null);
 
 export function DragBoard({ enabled, children }: { enabled: boolean; children: React.ReactNode }) {
   const [dragging, setDragging] = useState<string | null>(null);
-  // Cards dropped on Done disappear right away, before the save finishes.
-  const [gone, setGone] = useState<Set<string>>(new Set());
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const drop = (status: string) => {
     const id = dragging;
     setDragging(null);
     if (!id) return;
-    if (status === "done") setGone((g) => new Set(g).add(id));
+    // Dropped on Done: same few seconds to undo as the check circle.
+    if (status === "done") {
+      const title = document.querySelector(`[data-task-row="${id}"] .task-link`)?.textContent ?? "Task";
+      queueDone({ id, title });
+      return;
+    }
     startTransition(async () => {
       await setTaskStatus(id, status);
       router.refresh();
     });
   };
   return (
-    <DragCtx.Provider value={{ dragging, setDragging, enabled, drop, gone }}>
+    <DragCtx.Provider value={{ dragging, setDragging, enabled, drop }}>
       <div className={pending ? "board saving" : "board"}>{children}</div>
       {enabled && dragging && <DoneZone />}
     </DragCtx.Provider>
@@ -62,7 +66,6 @@ export function DropColumn({ status, children }: { status: string; children: Rea
 
 export function DragCard({ id, tags, children }: { id: string; /** Due-date filter tags, e.g. "overdue week". */ tags?: string; children: React.ReactNode }) {
   const ctx = useContext(DragCtx)!;
-  if (ctx.gone.has(id)) return null;
   return (
     <div draggable={ctx.enabled} data-due={tags} className={ctx.dragging === id ? "dragging" : undefined}
       onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); ctx.setDragging(id); }}

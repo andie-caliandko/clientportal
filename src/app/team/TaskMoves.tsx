@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setTaskStatus } from "./actions";
+import { queueDone } from "./UndoDone";
 
 /**
  * Start / Waiting / Done buttons on a task card. Done hides the card the
@@ -34,24 +35,14 @@ export function TaskMoves({ id, moves }: { id: string; moves: { to: string; labe
   );
 }
 
-/** The round check on a task row: one click marks it done and hides the row while it saves. */
+/** The round check on a task row: one click marks it done, with a few seconds to undo. */
 export function TaskCheck({ id, title, forClient }: { id: string; title: string; forClient?: boolean }) {
-  const router = useRouter();
-  const [, startTransition] = useTransition();
   const label = forClient ? `Mark “${title}” done for them` : `Mark “${title}” done`;
   return (
     <button type="button" className="t-check" title={forClient ? "Mark done for them" : "Mark done"} aria-label={label} onClick={(e) => {
-      const row = (e.currentTarget.closest("[draggable]") ?? e.currentTarget.closest("article.task")) as HTMLElement | null;
-      e.currentTarget.classList.add("checked");
-      setTimeout(() => { if (row) row.hidden = true; }, 250);
-      startTransition(async () => {
-        try {
-          await setTaskStatus(id, "done");
-        } catch {
-          if (row) row.hidden = false;
-        }
-        router.refresh();
-      });
+      const btn = e.currentTarget;
+      btn.classList.add("checked");
+      setTimeout(() => { btn.classList.remove("checked"); queueDone({ id, title }); }, 220);
     }}><span aria-hidden="true">✓</span></button>
   );
 }

@@ -9,6 +9,7 @@ import { canSeeCeo, canSeeScorecards, isOwner } from "@/lib/ceo";
 import { createClient } from "@/lib/supabase/server";
 import { Bell } from "../notifications/Bell";
 import { MenuToggle } from "../MenuToggle";
+import { UndoDone } from "./UndoDone";
 import { loadNotifications } from "@/lib/notificationsList";
 
 
@@ -56,6 +57,7 @@ export default async function TeamLayout({ children, modal }: { children: React.
           <MyPhoto userId={member.user_id} name={member.display_name} path={member.avatar_path} />
         </div>
         {children}
+        <UndoDone />
       </main>
       {modal}
     </div>

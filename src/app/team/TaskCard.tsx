@@ -54,7 +54,7 @@ export function TaskCard({ task: t, clientName, showClientChip = true, personNam
   const repeat = repeatLabel(t.repeat);
 
   return (
-    <article className={`task t-row ${clientFacing ? "client-task" : "team-task"} ${overdue ? "overdue" : dueToday ? "due-today" : ""}`}>
+    <article data-task-row={t.id} className={`task t-row ${clientFacing ? "client-task" : "team-task"} ${overdue ? "overdue" : dueToday ? "due-today" : ""}`}>
       {canEdit ? <TaskCheck id={t.id} title={t.title} forClient={!!clientPerson} /> : <span className="t-check off" aria-hidden="true" />}
       <div className="t-main">
         <Link className="task-link" href={`/team/tasks/${t.id}`} scroll={false}>{t.title}</Link>
