@@ -115,44 +115,66 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
   page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: b.line });
   y -= 28;
 
-  const section = (title: string, kind: "monthly" | "one_time") => {
-    const rows = picks.filter((p) => p.kind === kind);
-    if (!rows.length) return;
-    room(60);
-    textAt(titleCase(title), M, y, b.heading, 20);
-    y -= 22;
-    for (const p of rows) {
-      const inc = (p.includes ?? []).filter(Boolean);
-      room(44);
-      y -= 6;
-      page.drawRectangle({ x: M, y: y - 24, width, height: 26, color: b.tint });
-      const hrs = p.unit === "hour" ? ` · ${p.qty ?? 1} hour${(p.qty ?? 1) === 1 ? "" : "s"} at ${money(p.price ?? 0)}` : "";
-      textAt(`${p.label}${hrs}`, M + 12, y - 16, b.label, 11);
-      rightAt(p.price === null ? "To be confirmed" : `${money(pickTotal(p))}${kind === "monthly" ? " / month" : ""}`, W - M - 12, y - 16, b.label, 11);
-      y -= 40;
-      // Every deliverable, in two columns when there are a lot. Long ones wrap; nothing is cut off.
-      const cols = inc.length > 6 ? 2 : 1;
-      const colW = (width - 24) / cols;
-      const perCol = Math.ceil(inc.length / cols);
-      const wrapped = inc.map((item) => wrap(pdfSafe(item, b.body), b.body, 9.5, colW - 16));
-      const colHeight = (c: number) => wrapped.slice(c * perCol, (c + 1) * perCol).reduce((n, lines) => n + lines.length * 12 + 2, 0);
-      const blockH = Math.max(0, ...Array.from({ length: cols }, (_, c) => colHeight(c)));
-      room(blockH + 4);
-      for (let c = 0; c < cols; c++) {
-        let yy = y;
-        for (const lines of wrapped.slice(c * perCol, (c + 1) * perCol)) {
-          const x = M + 14 + c * colW;
-          page.drawCircle({ x: x + 2, y: yy + 3, size: 1.6, color: b.ink });
-          lines.forEach((line, li) => page.drawText(line, { x: x + 9, y: yy - li * 12, size: 9.5, font: b.body, color: b.ink }));
-          yy -= lines.length * 12 + 2;
-        }
+  /** One priced item on a tinted bar, with every deliverable listed under it. */
+  const block = (label: string, priceText: string, inc: string[]) => {
+    room(44);
+    y -= 6;
+    page.drawRectangle({ x: M, y: y - 24, width, height: 26, color: b.tint });
+    textAt(label, M + 12, y - 16, b.label, 11);
+    rightAt(priceText, W - M - 12, y - 16, b.label, 11);
+    y -= 40;
+    // Every deliverable, in two columns when there are a lot. Long ones wrap; nothing is cut off.
+    const cols = inc.length > 6 ? 2 : 1;
+    const colW = (width - 24) / cols;
+    const perCol = Math.ceil(inc.length / cols);
+    const wrapped = inc.map((item) => wrap(pdfSafe(item, b.body), b.body, 9.5, colW - 16));
+    const colHeight = (c: number) => wrapped.slice(c * perCol, (c + 1) * perCol).reduce((n, lines) => n + lines.length * 12 + 2, 0);
+    const blockH = Math.max(0, ...Array.from({ length: cols }, (_, c) => colHeight(c)));
+    room(blockH + 4);
+    for (let c = 0; c < cols; c++) {
+      let yy = y;
+      for (const lines of wrapped.slice(c * perCol, (c + 1) * perCol)) {
+        const x = M + 14 + c * colW;
+        page.drawCircle({ x: x + 2, y: yy + 3, size: 1.6, color: b.ink });
+        lines.forEach((line, li) => page.drawText(line, { x: x + 9, y: yy - li * 12, size: 9.5, font: b.body, color: b.ink }));
+        yy -= lines.length * 12 + 2;
       }
-      y -= blockH + 10;
+    }
+    y -= blockH + 10;
+  };
+  const heading = (title: string) => { room(60); textAt(titleCase(title), M, y, b.heading, 20); y -= 22; };
+
+  // Monthly: everything rolled into one package with one price, so the client never sees what each piece costs.
+  const monthly = picks.filter((p) => p.kind === "monthly");
+  if (monthly.length) {
+    heading("Monthly");
+    const pkg = monthly.find((p) => p.group === "package");
+    const deliverables: string[] = [];
+    const add = (x: string) => { const t = x.trim(); if (t && !deliverables.includes(t)) deliverables.push(t); };
+    for (const p of monthly.filter((x) => x.group === "posting")) add(p.label.replace(/\s*\(included\)\s*$/i, ""));
+    for (const i of pkg?.includes ?? []) add(i);
+    for (const p of monthly.filter((x) => x !== pkg && x.group !== "posting")) {
+      if (p.unit === "hour") {
+        const n = p.qty ?? 1;
+        add(`${n} extra hour${n === 1 ? "" : "s"} of ${p.label.replace(/^extra hour:\s*/i, "").toLowerCase()} on your shoot day`);
+      } else if (p.includes?.length) p.includes.forEach(add);
+      else add(p.label);
+    }
+    const total = quoteTotals(monthly).monthly;
+    block(pkg?.label ?? "Your Monthly Package", monthly.some((p) => p.price === null) && !total ? "To be confirmed" : `${money(total)} / month`, deliverables);
+    y -= 18;
+  }
+
+  // One time: each project on its own, with its price.
+  const once = picks.filter((p) => p.kind === "one_time");
+  if (once.length) {
+    heading("One time");
+    for (const p of once) {
+      const hrs = p.unit === "hour" ? ` · ${p.qty ?? 1} hour${(p.qty ?? 1) === 1 ? "" : "s"}` : "";
+      block(`${p.label}${hrs}`, p.price === null ? "To be confirmed" : money(pickTotal(p)), (p.includes ?? []).filter(Boolean));
     }
     y -= 18;
-  };
-  section("Monthly", "monthly");
-  section("One time", "one_time");
+  }
 
   // Totals.
   const t = quoteTotals(picks);
