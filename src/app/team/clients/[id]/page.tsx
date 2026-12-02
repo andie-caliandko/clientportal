@@ -23,11 +23,11 @@ import { requireTeam } from "@/lib/session";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL, type Calendar, type ClientUser, type Doc, type Message, type Question, type Role, type Step } from "@/lib/types";
 import { archiveClient, deleteBrief, removeClientContact, removeFromClient, replyAsTeam, setAccountManager, setStep } from "../../actions";
-import { AddClientContact, EditContactName, AddTeammate, ResendInviteButton, SendLoginLinkButton, SendQuestionnaire, StartProject, SendSavedInvite, EditClientInfo, ClientLogoForm, ConfirmButton, ContractLinkForm, CopyButton, DeleteClientButton, EditCalendar, NewTask, SendCalendarForm, UploadDocForm } from "../../TeamForms";
+import { AddClientContact, EditContactName, AddTeammate, ResendInviteButton, SendLoginLinkButton, SendQuestionnaire, StartProject, SendSavedInvite, EditClientInfo, ClientLogoForm, ConfirmButton, ContractLinkForm, CopyButton, DeleteClientButton, EditCalendar, NewTask, PopupButton, SendCalendarForm, UploadDocForm } from "../../TeamForms";
 import { HealthTab } from "./HealthTab";
 import { loadHealth } from "@/lib/healthData";
 import { weekStart } from "@/lib/health";
-import { clientLogoUrl, driveFolderUrl, embedUrl } from "@/lib/links";
+import { clientLogoUrl, driveFolderUrl } from "@/lib/links";
 import { MessageComposer } from "@/app/portal/MessageComposer";
 import { MessageFiles, signAttachments } from "@/app/portal/MessageFiles";
 import { ScrollToLatest } from "@/app/portal/ScrollToLatest";
@@ -388,34 +388,26 @@ export default async function ClientDetail({
           {canEdit && <BriefForm agencyId={agency.id} clientId={client.id} />}
         </div>
         {briefs.length > 0 && (
-          <div className="templates">
+          <ul className="list">
             {briefs.map((b) => {
-              const embed = b.url ? embedUrl(b.url) : null;
               const file = b.file_path ? briefLinks.get(b.file_path) : null;
               return (
-                <article key={b.id} className="template brief">
-                  <div>
-                    <h3>{b.title}</h3>
-                    {b.notes && <p className="note">{b.notes}</p>}
-                  </div>
-                  {embed && <div className="template-embed"><iframe src={embed} title={b.title} loading="lazy" allowFullScreen /></div>}
-                  <div className="row" style={{ alignItems: "center" }}>
+                <li key={b.id}>
+                  <span><b>{b.title}</b><br /><span className="note">Added by {b.created_by ? names.get(b.created_by) ?? "a former teammate" : "the team"} · {short(b.created_at)}</span></span>
+                  <span className="r">
                     {b.url && <a className="btn sm line" href={b.url} target="_blank" rel="noreferrer">Open</a>}
-                    {file && <FilePreview url={file} name={b.file_name ?? "Brief"} label={b.file_name ?? "Open file"} />}
-                  </div>
-                  <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
-                    <span className="task-by">Added by {b.created_by ? names.get(b.created_by) ?? "a former teammate" : "the team"} · {short(b.created_at)}</span>
+                    {file && <FilePreview url={file} name={b.file_name ?? "Brief"} label="Open file" />}
                     {canEdit && (
                       <form action={deleteBrief}>
                         <input type="hidden" name="id" value={b.id} />
                         <ConfirmButton label="Delete" confirmLabel={`Delete "${b.title}"?`} />
                       </form>
                     )}
-                  </div>
-                </article>
+                  </span>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
         {!briefs.length && <p className="note">No briefs yet. Add the first one for {client.name}.</p>}
       </div>
@@ -430,6 +422,7 @@ export default async function ClientDetail({
             contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name, email: p.email }))} />
         )}
         </div>
+        {!calls.length && <p className="note">No calls scheduled. Ask them to pick a time, or send an invite for a time you choose.</p>}
         {calls.length > 0 && (
           <ul className="list">
             {calls.map((c) => (
@@ -492,13 +485,18 @@ export default async function ClientDetail({
         )}
         {show("calendars") && (
         <div className="panel" style={pplace(1)}>
-          <h2>Content calendar</h2>
-          <p className="note">
-            Paste the Rella link when a month is ready. The client gets an email right away and has{" "}
-            {agency.approval_window_hours} hours{agency.approval_skip_weekends ? ", not counting weekends," : ""} to approve.
-            If they don&apos;t reply, it&apos;s approved automatically and marked that the client didn&apos;t approve in time.
-          </p>
-          {canEdit && <SendCalendarForm clientId={client.id} />}
+          <div className="card-head">
+            <h2>Content calendar</h2>
+            {canEdit && (
+              <PopupButton label="Send for approval" title="Send a content calendar for approval" primary>
+                <p className="note">
+                  The client gets an email right away and has {agency.approval_window_hours} hours{agency.approval_skip_weekends ? ", not counting weekends," : ""} to approve.
+                  If they don&apos;t reply, it&apos;s approved automatically and marked that they didn&apos;t approve in time.
+                </p>
+                <SendCalendarForm clientId={client.id} />
+              </PopupButton>
+            )}
+          </div>
           <ul className="list">
             {((cals.data ?? []) as Calendar[]).map((c) => (
               <li key={c.id}>
@@ -508,18 +506,26 @@ export default async function ClientDetail({
                   {canEdit && <EditCalendar id={c.id} month={c.month.slice(0, 7)} url={c.rella_url} />}
                   {c.status === "pending" && <span className="pill warn">Due {formatDue(new Date(c.due_at), tz)}</span>}
                   {c.status === "approved" && <span className="pill ok">Approved by client</span>}
-                  {c.status === "auto_approved" && <span className="pill info">Auto-approved · client did not approve in window</span>}
+                  {c.status === "auto_approved" && <span className="pill info">Auto-approved</span>}
                 </span>
               </li>
             ))}
+            {!cals.data?.length && <li className="note">No calendars sent yet.</li>}
           </ul>
         </div>
         )}
 
         {show("files") && (
         <div className="panel" style={pplace(2)}>
-          <h2>Strategy &amp; reports</h2>
-          <p className="note">PDFs show inside the client&apos;s portal. They can read them without downloading anything.</p>
+          <div className="card-head">
+            <h2>Strategy &amp; reports</h2>
+            {canEdit && (
+              <PopupButton label="Add a PDF" title="Add a strategy or report">
+                <p className="note">PDFs show inside the client&apos;s portal. They can read them without downloading anything.</p>
+                <UploadDocForm agencyId={agency.id} clientId={client.id} />
+              </PopupButton>
+            )}
+          </div>
           <ul className="list">
             {((docs.data ?? []) as Doc[]).map((d) => (
               <li key={d.id}>
@@ -530,7 +536,6 @@ export default async function ClientDetail({
             ))}
             {!docs.data?.length && <li className="note">Nothing added yet.</li>}
           </ul>
-          {canEdit && <UploadDocForm agencyId={agency.id} clientId={client.id} />}
         </div>
         )}
 
@@ -674,9 +679,9 @@ export default async function ClientDetail({
             {canEdit && !client.archived_at && <ShootEditor clientId={client.id} team={members} label="Schedule a shoot" />}
           </div>
           {shoots.length
-            ? <ShootList shoots={shoots.slice(0, 6)} canEdit={canEdit} showClient={false} timeZone={tz} team={members} />
+            ? <ShootList shoots={shoots.slice(0, 1)} canEdit={canEdit} showClient={false} timeZone={tz} team={members} />
             : <p className="note">No shoots scheduled. Scheduled shoots show in {client.name}&apos;s portal, and planning tasks start 45 days before.</p>}
-          {shoots.length > 6 && <Link className="note" href="/team/shoots">See all {shoots.length} on Content shoots</Link>}
+          {shoots.length > 1 && <Link className="note" href="/team/shoots">See all {shoots.length} scheduled shoots</Link>}
         </div>
         )}
 
@@ -722,7 +727,10 @@ export default async function ClientDetail({
 
         {show("files") && (
         <div className="panel" style={pplace(6)}>
-          <h2>Files from the client</h2>
+          <div className="card-head">
+            <h2>Files from the client</h2>
+            {client.drive_folder_id && <a className="btn sm line" href={driveFolderUrl(client.drive_folder_id)} target="_blank" rel="noreferrer">Open their Drive folder</a>}
+          </div>
           <p className="note">
             {client.drive_folder_id
               ? "Branding and content uploads are also copied into their Google Drive folder."
@@ -739,9 +747,6 @@ export default async function ClientDetail({
           ) : (
             <>
               <p className="note">Nothing uploaded yet.</p>
-              {client.drive_folder_id && (
-                <a className="btn sm line" style={{ justifySelf: "start" }} href={driveFolderUrl(client.drive_folder_id)} target="_blank" rel="noreferrer">Open their Drive folder</a>
-              )}
             </>
           )}
         </div>

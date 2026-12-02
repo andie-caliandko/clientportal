@@ -461,6 +461,17 @@ export function ClientInfoForm({ client, onSaved }: {
   );
 }
 
+/** A button in a card's heading that opens a form in a pop-up. */
+export function PopupButton({ label, title, children, primary = false }: { label: string; title: string; children: React.ReactNode; primary?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={`btn sm ${primary ? "" : "line"}`} onClick={() => setOpen(true)}>{label}</button>
+      {open && <Modal title={title} onClose={() => setOpen(false)}>{children}</Modal>}
+    </>
+  );
+}
+
 /** Delete client, as a button: the type-their-name confirmation opens in a pop-up. */
 export function DeleteClientButton({ clientId, name }: { clientId: string; name: string }) {
   const [open, setOpen] = useState(false);

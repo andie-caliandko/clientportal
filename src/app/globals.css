@@ -1633,7 +1633,7 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 .panel.client-tasks .list li { border-color: color-mix(in srgb, var(--primary) 12%, transparent); }
 
 /* Client page grids. Portal: cards keep their own height. Client details: pairs match, and buttons sit at the bottom. */
-.cgrid.pairs.portal-grid { align-items: start; }
+.cgrid.pairs.portal-grid { align-items: stretch; }
 .cgrid.pairs.details-grid { align-items: stretch; grid-auto-flow: row dense; }
 /* Links and accounts: their key details in an even grid. */
 .info-grid { margin: 0; align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px 28px; }
