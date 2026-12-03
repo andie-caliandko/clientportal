@@ -2113,3 +2113,13 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .cap-num { font-size: .84rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
 @media (max-width: 600px) { .cap-people li { grid-template-columns: 1fr auto; } .cap-bar { grid-column: 1 / -1; grid-row: 2; } }
 @media (prefers-reduced-motion: reduce) { .cap-bar i { transition: none; } }
+/* Both boxes in a row end together (no empty space under the shorter one). */
+.trk-two.trk-even { align-items: stretch; }
+.cap-bar { position: relative; }
+.cap-tracked { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.cap-legend .tracked { background: var(--accent); width: 3px; }
+.cap-num { display: grid; justify-items: end; line-height: 1.3; }
+.cap-num small { font-size: .74rem; color: var(--ink-2); }
+.cap-num small.off { color: var(--accent); font-weight: 600; }
+.cap-actual { font-size: .88rem; }
+.cap-people li { grid-template-columns: 150px minmax(0, 1fr) 130px; }

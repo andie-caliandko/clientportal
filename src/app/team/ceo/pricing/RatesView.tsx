@@ -8,7 +8,11 @@ import { Num, SaveNote, type SaveState } from "../tracker/TrackerBits";
 import { savePricingSettings } from "./actions";
 
 /** Who manages how many accounts in the portal (you and each teammate on team pay). */
-export type Workload = { name: string; accounts: number; isYou?: boolean };
+export type Workload = {
+  name: string; accounts: number; isYou?: boolean;
+  /** Hours a week tracked in the Time Tracker over the last 4 weeks: all of it, and the part logged to clients. */
+  tracked: number; trackedClient: number;
+};
 
 export function RatesView({ initial, team, expenses, workload, defaultPerAccount }: {
   initial: PricingSettings;
@@ -44,6 +48,10 @@ export function RatesView({ initial, team, expenses, workload, defaultPerAccount
   const teamShare = totalHours > 0 ? totalBooked / totalHours : 0;
   const open = Math.max(0, totalHours - totalBooked);
   const roomFor = perAccount > 0 ? Math.floor(open / perAccount) : 0;
+  // What the Time Tracker says: client hours per account, next to the estimate.
+  const trackedClient = people.reduce((n, p) => n + p.trackedClient, 0);
+  const trackedAccounts = people.filter((p) => p.trackedClient > 0).reduce((n, p) => n + p.accounts, 0);
+  const actualPerAccount = trackedAccounts ? trackedClient / trackedAccounts : null;
   const R = 52, C = 2 * Math.PI * R;
   const used = Math.min(1, teamShare);
 
@@ -69,7 +77,7 @@ export function RatesView({ initial, team, expenses, workload, defaultPerAccount
         </div>
       </section>
 
-      <div className="trk-two">
+      <div className="trk-two trk-even">
         <section className="panel">
           <h2>You</h2>
           <dl className="trk-dl">
@@ -138,7 +146,13 @@ export function RatesView({ initial, team, expenses, workload, defaultPerAccount
                 : teamShare > 1 ? `Over capacity by ${fmtNum(totalBooked - totalHours, 0)} hours a week. Add hours or help before taking on another account.`
                 : `${fmtNum(open, 0)} hours open: room for about ${roomFor} more account${roomFor === 1 ? "" : "s"}.`}
             </p>
-            <ul className="cap-legend" aria-hidden="true"><li><i className="booked" />Booked</li><li><i className="open" />Open</li><li><i className="over" />Over</li></ul>
+            {actualPerAccount !== null ? (
+              <p className="cap-actual">
+                Time Tracker, last 4 weeks: <b>{fmtNum(actualPerAccount, 1)} hrs a week per account</b> on client work, against your {fmtNum(perAccount, 1)}-hour estimate
+                {Math.abs(actualPerAccount - perAccount) >= 0.5 && <> · <button type="button" className="linkbtn" onClick={() => save({ hoursPerAccount: Math.round(actualPerAccount * 10) / 10 })}>Use {fmtNum(actualPerAccount, 1)}</button></>}
+              </p>
+            ) : <p className="note">No client time tracked in the last 4 weeks yet, so this uses your estimate only.</p>}
+            <ul className="cap-legend" aria-hidden="true"><li><i className="booked" />Estimated</li><li><i className="open" />Open</li><li><i className="over" />Over</li><li><i className="tracked" />Tracked</li></ul>
           </div>
         </div>
         <ul className="cap-people">
@@ -147,15 +161,21 @@ export function RatesView({ initial, team, expenses, workload, defaultPerAccount
             return (
               <li key={p.name}>
                 <span className="cap-name"><b>{p.isYou ? "You" : p.name}</b><span className="note">{p.accounts} account{p.accounts === 1 ? "" : "s"}</span></span>
-                <span className="cap-bar" role="img" aria-label={p.hours ? `${fmtNum(p.booked, 0)} of ${fmtNum(p.hours, 0)} hours booked` : "No hours set"}>
+                <span className="cap-bar" role="img" aria-label={`${p.hours ? `${fmtNum(p.booked, 0)} of ${fmtNum(p.hours, 0)} hours estimated` : "No hours set"}, ${fmtNum(p.tracked, 1)} tracked`}>
                   <i className={p.share !== null && p.share > 1 ? "over" : p.share !== null && p.share > 0.85 ? "near" : ""} style={{ width: `${pct * 100}%` }} />
+                  {p.hours > 0 && p.tracked > 0 && <b className="cap-tracked" style={{ left: `${Math.min(1, p.tracked / p.hours) * 100}%` }} />}
                 </span>
-                <span className="cap-num">{p.hours ? `${fmtNum(p.booked, 0)} / ${fmtNum(p.hours, 0)} hrs` : <span className="note">Add hours</span>}</span>
+                <span className="cap-num">
+                  {p.hours ? `${fmtNum(p.booked, 0)} / ${fmtNum(p.hours, 0)} hrs` : <span className="note">Add hours</span>}
+                  <small className={p.tracked && p.booked && Math.abs(p.tracked - p.booked) / p.booked > 0.25 ? "off" : ""}>
+                    {p.tracked ? `Tracked ${fmtNum(p.tracked, 1)} hrs/wk` : "Nothing tracked"}
+                  </small>
+                </span>
               </li>
             );
           })}
         </ul>
-        <p className="note">Accounts come from who&apos;s the account manager on each active client in the portal. Hours a week are from You and Team &amp; Expenses above.</p>
+        <p className="note">Accounts come from who&apos;s the account manager on each active client in the portal. Hours a week are from You and Team &amp; Expenses above. The tick on each bar is what they actually tracked in the Time Tracker, averaged over the last 4 weeks; it&apos;s highlighted when it&apos;s more than 25% off the estimate.</p>
       </section>
     </div>
   );
