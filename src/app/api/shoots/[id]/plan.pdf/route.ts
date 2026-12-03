@@ -1,3 +1,4 @@
+import { attachment } from "@/lib/titleCase";
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/session";
 import { buildShootPlanPdf } from "@/lib/shootPlanFile";
@@ -19,6 +20,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const file = await buildShootPlanPdf(id, version);
   if (!file) return new NextResponse("There's no plan for this shoot yet.", { status: 404 });
   return new NextResponse(Buffer.from(file.pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${file.fileName.replace(/"/g, "")}"`, "Cache-Control": "private, no-store" },
+    headers: { "Content-Type": "application/pdf", "Content-Disposition": attachment(file.fileName), "Cache-Control": "private, no-store" },
   });
 }

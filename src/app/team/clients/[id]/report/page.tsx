@@ -69,7 +69,7 @@ export default async function ReportPage({ params, searchParams }: {
               <Link href={q({ for: "client" })} aria-current={audience === "client" ? "page" : undefined}>For the client</Link>
               <Link href={q({ for: "team" })} aria-current={audience === "team" ? "page" : undefined}>For the team</Link>
             </nav>
-            <PrintButton />
+            <PrintButton title={`${client.name} ${audience === "team" ? "account health report" : "performance report"}`} />
           </div>
         </div>
         <form className="row" style={{ alignItems: "flex-end" }} action={`/team/clients/${client.id}/report`}>

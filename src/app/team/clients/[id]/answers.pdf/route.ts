@@ -1,3 +1,4 @@
+import { attachment } from "@/lib/titleCase";
 import { NextResponse } from "next/server";
 import { questionnairePdf } from "@/lib/questionnairePdf";
 import { formTitle, isForm } from "@/lib/questionnaires";
@@ -14,11 +15,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const form = isForm(asked) ? asked : "social";
   const pdf = await questionnairePdf(client.id, form);
   if (!pdf) return new NextResponse("Not found", { status: 404 });
-  const file = `${client.name.replace(/[^\w\s-]/g, "").trim() || "Client"} ${formTitle(form).toLowerCase()}.pdf`;
+  const file = `${client.name.trim() || "Client"} ${formTitle(form)}.pdf`;
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${file}"`,
+      "Content-Disposition": attachment(file),
       "Cache-Control": "private, no-store",
     },
   });

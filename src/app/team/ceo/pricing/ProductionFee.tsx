@@ -37,6 +37,10 @@ export function ProductionFee({ quotes, members, hourlyRate }: { quotes: { id: s
   // Keep a draft on this computer, so a half-built fee isn't lost.
   useEffect(() => { try { const d = localStorage.getItem(KEY); if (d) setS({ ...START, ...JSON.parse(d) }); } catch { /* no saved draft */ } }, []);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage off */ } }, [s]);
+  const reset = () => {
+    if (s !== START && !confirm("Clear this production fee and start over?")) return;
+    setS({ ...START, people: [{ ...START.people[0], rate: String(hourlyRate) }] }); setMsg(null);
+  };
   const set = (patch: Partial<State>) => { setS((x) => ({ ...x, ...patch })); setMsg(null); };
   const setPerson = (id: string, patch: Partial<Person>) => set({ people: s.people.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
@@ -74,6 +78,10 @@ export function ProductionFee({ quotes, members, hourlyRate }: { quotes: { id: s
   return (
     <div className="qb pf">
       <div className="qb-menu">
+        <div className="qb-menu-head">
+          <p className="note">Fill in the trip. The fee and what the client sees update on the right.</p>
+          <button type="button" className="btn sm line" onClick={reset}>Start Over</button>
+        </div>
         <section className="panel pf-card">
           <h2>The Trip</h2>
           <div className="pf-grid">
@@ -178,7 +186,6 @@ export function ProductionFee({ quotes, members, hourlyRate }: { quotes: { id: s
               {msg && <p className={msg.startsWith("Added") ? "note qb-saved" : "error"}>{msg}</p>}
             </div>
           ) : <p className="note">Save a quote on Build A Quote first, then add this fee to it.</p>}
-          <button type="button" className="linkbtn note" onClick={() => { setS({ ...START, people: [{ ...START.people[0], rate: String(hourlyRate) }] }); setMsg(null); }}>Start over</button>
         </div>
       </aside>
     </div>

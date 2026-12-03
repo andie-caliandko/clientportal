@@ -88,7 +88,7 @@ export default async function TeammateReport({ params, searchParams }: {
               <Link key={r.key} href={q({ range: r.key })} aria-current={range === r.key ? "page" : undefined} scroll={false}>{r.label}</Link>
             ))}
           </nav>
-          <PrintButton />
+          <PrintButton title={`${person.display_name} team report`} />
         </div>
         <form className="row" style={{ alignItems: "flex-end" }} action={`/team/team/${id}/report`}>
           <input type="hidden" name="range" value="custom" />

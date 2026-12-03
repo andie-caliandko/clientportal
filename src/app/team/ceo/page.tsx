@@ -39,7 +39,7 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
           {owner && <p className="note" style={{ marginTop: 6 }}>Numbers only. Change fees, payments and team pay in your <Link href={`/team/ceo/tracker?month=${month}`}>monthly close-out</Link>.</p>}
         </div>
         <div className="row no-print" style={{ alignItems: "center" }}>
-          {owner && <ExportDashboard />}
+          {owner && <ExportDashboard title={`CEO dashboard ${monthLabel(month)}`} />}
           <MonthSwitch month={month} current={today.slice(0, 7)} href={(m) => (m ? `/team/ceo?month=${m}` : "/team/ceo")} />
         </div>
       </div>

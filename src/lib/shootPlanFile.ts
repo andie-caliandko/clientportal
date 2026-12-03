@@ -1,4 +1,5 @@
 import "server-only";
+import { titleCase } from "./titleCase";
 import { cleanPlan } from "./shootPlan";
 import { shootPlanPdf } from "./shootPlanPdf";
 import { shootDates, timeLabel } from "./shoots";
@@ -37,6 +38,6 @@ export async function buildShootPlanPdf(shootId: string, version: "draft" | "sen
     agency: agency.brand?.shortName ?? agency.name, client, title: plan.title || "Content Shoot", when, plan,
     primary: agency.brand?.colors?.primary,
   });
-  const fileName = `${client.replace(/[^\w\s&-]/g, "").trim() || "Client"} shoot plan ${shoot.shoot_date}.pdf`;
+  const fileName = titleCase(`${client.replace(/[^\w\s&-]/g, "").trim() || "Client"} shoot plan ${shoot.shoot_date}.pdf`);
   return { pdf, fileName };
 }

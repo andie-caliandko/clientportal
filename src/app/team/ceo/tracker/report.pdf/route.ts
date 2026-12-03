@@ -1,3 +1,4 @@
+import { attachment } from "@/lib/titleCase";
 import { NextResponse, type NextRequest } from "next/server";
 import { isOwner } from "@/lib/ceo";
 import { monthName } from "@/lib/ceoTracker";
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="Monthly close-out ${label.replace(/[^\w\s-]/g, "")}.pdf"`,
+      "Content-Disposition": attachment(`Monthly Close-Out ${label}.pdf`),
       "Cache-Control": "private, no-store",
     },
   });

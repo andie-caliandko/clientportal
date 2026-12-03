@@ -1,3 +1,4 @@
+import { attachment } from "@/lib/titleCase";
 import { NextResponse } from "next/server";
 import { isOwner } from "@/lib/ceo";
 import { rates } from "@/lib/pricing";
@@ -24,8 +25,8 @@ export async function GET(req: Request) {
     logo: agency.brand?.logo,
     clientName: quote.clientId ? (await (await createClient()).from("clients").select("name").eq("id", quote.clientId).maybeSingle()).data?.name : undefined,
   });
-  const name = `${(quote.business || quote.name).replace(/[^\w\s-]/g, "").trim() || "Quote"} proposal.pdf`;
+  const name = `${(quote.business || quote.name).trim() || "Quote"} proposal.pdf`;
   return new NextResponse(Buffer.from(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store" },
+    headers: { "Content-Type": "application/pdf", "Content-Disposition": attachment(name), "Cache-Control": "private, no-store" },
   });
 }
