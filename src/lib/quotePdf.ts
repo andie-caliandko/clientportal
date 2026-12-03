@@ -199,6 +199,20 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
     y -= h + 24;
   }
 
+  // Any shoot on the quote: who covers studios and travel.
+  if (picks.some((p) => p.group === "shoots" || p.group === "photo")) {
+    const fees = [
+      "Studio fees: if a shoot takes place at a studio, the studio rental is paid by the client.",
+      "In-state travel: shoots away from our home base include a mileage fee.",
+      "Out-of-state travel: shoots outside Georgia include a production fee to cover travel, accommodations and related costs.",
+    ];
+    room(30 + fees.length * 15);
+    textAt("SHOOT FEES", M, y, b.label, 8.5, muted);
+    y -= 16;
+    for (const f of fees) for (const line of wrap(pdfSafe(f, b.body), b.body, 9.5, width)) { room(14); textAt(line, M, y, b.body, 9.5); y -= 13; }
+    y -= 14;
+  }
+
   if (q.notes?.trim()) {
     room(32);
     textAt("NOTES", M, y, b.label, 8.5, muted);
