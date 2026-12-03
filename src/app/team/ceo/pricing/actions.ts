@@ -61,3 +61,10 @@ export async function addPickToQuote(quoteId: string, pick: unknown): Promise<Re
   const { id, ...rest } = q;
   return patch(v.agency.id, `quote:${id}`, rest);
 }
+
+/** Archive a quote (or bring it back). Archived quotes leave the Saved Quotes list but aren't deleted. */
+export async function setQuoteArchived(id: string, archived: boolean): Promise<Result> {
+  const v = await requireOwner();
+  if (!/^[\w-]{1,40}$/.test(id)) return { error: "That quote wasn't found." };
+  return patch(v.agency.id, `quote:${id}`, { archived });
+}

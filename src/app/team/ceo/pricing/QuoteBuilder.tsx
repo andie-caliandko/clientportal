@@ -19,7 +19,11 @@ const priceLabel = (price: number | null, kind: string, unit?: string) =>
 type Client = { id: string; name: string };
 
 /** Build a package by clicking: a package, then posting, shoots, email and add-ons. Totals update as you go. */
-export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog: Offer[]; clients: Client[]; initial?: Quote; settings: PricingSettings }) {
+export function QuoteBuilder({ catalog, clients, initial, settings, fromSaved = false }: {
+  catalog: Offer[]; clients: Client[]; initial?: Quote; settings: PricingSettings;
+  /** Opened from Saved Quotes: stay on that tab while editing. */
+  fromSaved?: boolean;
+}) {
   const router = useRouter();
   const [menu, setMenu] = useState(catalog);
   const [rates, setRates] = useState(settings);
@@ -33,6 +37,13 @@ export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog:
   const t = quoteTotals(picks);
   const forPortal = q.clientId ? clients.find((c) => c.id === q.clientId) : null;
 
+  /** A fresh, empty quote. An unsaved one is cleared; a saved one stays saved. */
+  const startNew = () => {
+    if (!saved && picks.length && !confirm("Clear this quote and start a new one? It hasn't been saved.")) return;
+    if (saved) return router.push("/team/ceo/pricing");
+    setQ({ id: newId(), name: "", created: new Date().toISOString().slice(0, 10), options: [], picks: [] });
+    setStatus(null);
+  };
   const update = (patch: Partial<Quote>) => { setQ((x) => ({ ...x, ...patch })); setStatus(null); };
   const setPicks = (next: QuotePick[]) => update({ picks: next });
   const isPicked = (o: Offer) => picks.some((p) => p.offerId === o.id);
@@ -109,6 +120,7 @@ export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog:
     setQ(body);
     setStatus("Saved");
     if (!saved) { setSaved(true); router.replace(`/team/ceo/pricing?quote=${q.id}`, { scroll: false }); }
+    else router.refresh();
     then?.(q.id);
   });
 
@@ -116,8 +128,11 @@ export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog:
     <div className="qb">
       <div className="qb-menu">
         <div className="qb-menu-head">
-          <p className="note">Click to add. Packages, posting, shoots and email are pick-one; add-ons stack.</p>
-          <button type="button" className="btn sm line" onClick={() => setEditing(true)}>Edit Menu &amp; Prices</button>
+          <p className="note">{fromSaved ? <><button type="button" className="linkbtn" onClick={() => router.push("/team/ceo/pricing?view=quotes")}>← All saved quotes</button> · Editing {q.name || "this quote"}</> : "Click to add. Packages, posting, shoots and email are pick-one; add-ons stack."}</p>
+          <span className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn sm line" onClick={startNew}>New Quote</button>
+            <button type="button" className="btn sm line" onClick={() => setEditing(true)}>Edit Menu &amp; Prices</button>
+          </span>
         </div>
         {byGroup.map((g) => (
           <section key={g.id} className="qb-group" aria-labelledby={`qb-${g.id}`}>
@@ -243,7 +258,6 @@ export function QuoteBuilder({ catalog, clients, initial, settings }: { catalog:
             <button type="button" className="btn line" disabled={pending || !picks.length} onClick={() => save((id) => { window.location.href = `/team/ceo/pricing/quote.pdf?id=${id}`; })}>Export PDF</button>
             {status && <span className={status === "Saved" ? "note qb-saved" : "error"}>{status}</span>}
           </div>
-          {saved && <button type="button" className="linkbtn note" onClick={() => router.push("/team/ceo/pricing")}>Start a new quote</button>}
         </div>
       </aside>
 

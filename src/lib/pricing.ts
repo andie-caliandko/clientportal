@@ -119,6 +119,8 @@ export type Quote = {
   contact?: string; email?: string;
   /** Agreement length in months (0 or blank: month to month). */
   months?: number;
+  /** Put away (practice quotes and the like): hidden from Saved Quotes until restored. */
+  archived?: boolean;
 };
 
 export type Line = { id: string; label: string; amount: number };
@@ -298,6 +300,7 @@ export function cleanQuote(v: unknown): Quote | null {
   if (typeof q.contact === "string" && q.contact) quote.contact = str(q.contact, 160);
   if (typeof q.email === "string" && q.email) quote.email = str(q.email, 200);
   { const m = num(q.months, 60); if (m) quote.months = Math.round(m); }
+  if (q.archived === true) quote.archived = true;
   if (typeof q.notes === "string" && q.notes) quote.notes = str(q.notes, 4000);
   return JSON.stringify(quote).length > 200_000 ? null : quote;
 }

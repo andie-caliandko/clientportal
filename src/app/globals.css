@@ -2081,3 +2081,7 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .pf-add { display: grid; gap: 6px; }
 .pf-add .sel { flex: 1; min-width: 0; }
 @media (max-width: 640px) { .pf-wide { grid-column: auto; } .pf-person { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.sq { display: grid; gap: 14px; }
+.sq-actions { display: inline-flex; align-items: center; gap: 6px; }
+.sq-archived .sq-list li { opacity: .75; }
+.sq-archived summary { cursor: pointer; }

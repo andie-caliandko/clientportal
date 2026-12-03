@@ -43,14 +43,14 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
   </>;
   else if (view === "production") body = <ProductionFee quotes={p.quotes.filter((q) => q.picks).map((q) => ({ id: q.id, name: q.name }))}
     members={p.team.lines.map((t) => t.label).filter(Boolean)} hourlyRate={p.settings.hourlyRate ?? DEFAULT_HOURLY} />;
-  else if (view === "quotes") body = <SavedQuotes quotes={p.quotes} clients={clients} r={r} />;
   else if (sp.quote) {
     const q = p.quotes.find((x) => x.id === sp.quote);
     if (!q) notFound();
     // Quotes from before the builder keep their own editor.
-    body = q.picks ? <QuoteBuilder key={q.id} catalog={p.offers} clients={clients} initial={q} settings={p.settings} /> : <QuoteEditor key={q.id} initial={q} offers={p.offers} r={r} />;
-  } else body = <QuoteBuilder key="new" catalog={p.offers} clients={clients} settings={p.settings} />;
-  const current: View = sp.quote ? "build" : view;
+    body = q.picks ? <QuoteBuilder key={q.id} catalog={p.offers} clients={clients} initial={q} settings={p.settings} fromSaved={view === "quotes"} /> : <QuoteEditor key={q.id} initial={q} offers={p.offers} r={r} />;
+  } else if (view === "quotes") body = <SavedQuotes quotes={p.quotes} clients={clients} r={r} />;
+  else body = <QuoteBuilder key="new" catalog={p.offers} clients={clients} settings={p.settings} />;
+  const current: View = view;
 
   return (
     <section style={{ display: "grid", gap: 18 }}>
