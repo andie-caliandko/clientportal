@@ -145,7 +145,8 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
   const heading = (title: string) => { room(60); textAt(titleCase(title), M, y, b.heading, 20); y -= 22; };
 
   // Monthly: everything rolled into one package with one price, so the client never sees what each piece costs.
-  const monthly = picks.filter((p) => p.kind === "monthly");
+  // Production fees are billed on their own, so they stay out of the package price.
+  const monthly = picks.filter((p) => p.kind === "monthly" && p.group !== "production");
   if (monthly.length) {
     heading("Monthly");
     const pkg = monthly.find((p) => p.group === "package");
@@ -168,19 +169,36 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
     y -= 18;
   }
 
+  // A production fee billed every month (clients with monthly content shoots).
+  for (const p of picks.filter((x) => x.kind === "monthly" && x.group === "production")) {
+    if (!monthly.length) heading("Monthly");
+    block(p.label.replace(/^production fee/i, "Production Fee"), p.price === null ? "To be confirmed" : `${money(pickTotal(p))} / month`, (p.includes ?? []).filter(Boolean));
+    room(18);
+    y += 2;
+    textAt("Billed separately each month and must be paid before each content shoot date.", M + 14, y, b.label, 9.5);
+    y -= 26;
+  }
+
   // One time: each project on its own, with its price.
   const once = picks.filter((p) => p.kind === "one_time");
   if (once.length) {
     heading("One time");
     for (const p of once) {
       const hrs = p.unit === "hour" ? ` · ${p.qty ?? 1} hour${(p.qty ?? 1) === 1 ? "" : "s"}` : "";
-      block(`${p.label}${hrs}`, p.price === null ? "To be confirmed" : money(pickTotal(p)), (p.includes ?? []).filter(Boolean));
+      block(`${p.label.replace(/^production fee/i, "Production Fee")}${hrs}`, p.price === null ? "To be confirmed" : money(pickTotal(p)), (p.includes ?? []).filter(Boolean));
+      if (p.group === "production") {
+        // Production fees are paid up front.
+        room(18);
+        y += 2;
+        textAt("Billed separately and must be paid before the content shoot date.", M + 14, y, b.label, 9.5);
+        y -= 18;
+      }
     }
     y -= 18;
   }
 
   // Totals.
-  const t = quoteTotals(picks);
+  const t = quoteTotals(picks.filter((p) => !(p.kind === "monthly" && p.group === "production")));
   const lines: [string, string][] = [];
   // Just the monthly price. One-time projects already show their own price; no agreement totals.
   if (t.monthly) lines.push(["Monthly Investment", `${money(t.monthly)} / month`]);
@@ -202,9 +220,9 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
   // Any shoot on the quote: who covers studios and travel.
   if (picks.some((p) => p.group === "shoots" || p.group === "photo")) {
     const fees = [
-      "Studio fees: if a shoot takes place at a studio, the studio rental is paid by the client.",
-      "In-state travel: shoots away from our home base include a mileage fee.",
-      "Out-of-state travel: shoots outside Georgia include a production fee to cover travel, accommodations and related costs.",
+      "Studio Fees: if a shoot takes place at a studio, the studio rental is paid by the client.",
+      "In-state travel: shoots away from our home base include a Mileage Fee.",
+      "Out-of-state travel: shoots outside Georgia include a Production Fee to cover travel, accommodations and related costs.",
     ];
     room(30 + fees.length * 15);
     textAt("SHOOT FEES", M, y, b.label, 8.5, muted);
