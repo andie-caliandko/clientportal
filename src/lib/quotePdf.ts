@@ -3,7 +3,7 @@ import path from "node:path";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import { pdfSafe, wrap } from "./answersPdf";
 import { pdfBrand, titleCase } from "./pdfBrand";
-import { optionSummary, pickTotal, quoteTotals, type Quote, type Rates } from "./pricing";
+import { CADENCE_LABEL, optionSummary, pickTotal, quoteTotals, type Quote, type Rates } from "./pricing";
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 });
 
@@ -180,17 +180,21 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
   }
 
   // One time: each project on its own, with its price.
-  const once = picks.filter((p) => p.kind === "one_time");
-  if (once.length) {
-    heading("One time");
-    for (const p of once) {
+  // One-time items first, then fees charged with each quarterly or twice-yearly shoot.
+  const once = picks.filter((p) => p.kind === "one_time" && !p.cadence);
+  const perShoot = picks.filter((p) => p.kind === "one_time" && p.cadence);
+  for (const [title, list] of [["One time", once], ["Per shoot", perShoot]] as const) {
+    if (!list.length) continue;
+    heading(title);
+    for (const p of list) {
       const hrs = p.unit === "hour" ? ` · ${p.qty ?? 1} hour${(p.qty ?? 1) === 1 ? "" : "s"}` : "";
-      block(`${p.label.replace(/^production fee/i, "Production Fee")}${hrs}`, p.price === null ? "To be confirmed" : money(pickTotal(p)), (p.includes ?? []).filter(Boolean));
+      const every = p.cadence ? ` ${CADENCE_LABEL[p.cadence]}` : "";
+      block(`${p.label.replace(/^production fee/i, "Production Fee")}${hrs}`, p.price === null ? "To be confirmed" : `${money(pickTotal(p))}${every}`, (p.includes ?? []).filter(Boolean));
       if (p.group === "production") {
         // Production fees are paid up front.
         room(18);
         y += 2;
-        textAt("Billed separately and must be paid before the content shoot date.", M + 14, y, b.label, 9.5);
+        textAt(p.cadence ? `Billed separately ${CADENCE_LABEL[p.cadence]} and must be paid before each content shoot date.` : "Billed separately and must be paid before the content shoot date.", M + 14, y, b.label, 9.5);
         y -= 18;
       }
     }
@@ -198,7 +202,7 @@ async function builtQuotePdf(opts: { agency: string; primary?: string; date: str
   }
 
   // Totals.
-  const t = quoteTotals(picks.filter((p) => !(p.kind === "monthly" && p.group === "production")));
+  const t = quoteTotals(picks.filter((p) => p.group !== "production"));
   const lines: [string, string][] = [];
   // Just the monthly price. One-time projects already show their own price; no agreement totals.
   if (t.monthly) lines.push(["Monthly Investment", `${money(t.monthly)} / month`]);

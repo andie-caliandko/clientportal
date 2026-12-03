@@ -219,6 +219,7 @@ export function QuoteBuilder({ catalog, clients, initial, settings, fromSaved = 
                       <li key={p.id}>
                         <span className="qb-line-name">
                           {p.label}
+                          {p.cadence && <small className="note"> · {p.cadence === "quarter" ? "every 3 months" : "twice a year"}</small>}
                           {p.unit === "hour" && (
                             <span className="qb-qty">
                               <button type="button" aria-label={`One less hour of ${p.label}`} disabled={(p.qty ?? 1) <= 1} onClick={() => setPicks(picks.map((x) => (x.id === p.id ? { ...x, qty: Math.max(1, (x.qty ?? 1) - 1) } : x)))}>−</button>

@@ -60,7 +60,11 @@ export type QuotePick = {
   autoFor?: string;
   /** Sold by the hour: how many hours (the price is per hour). */
   unit?: "hour"; qty?: number;
+  /** Charged again with each quarterly or twice-yearly shoot (like a production fee). */
+  cadence?: "quarter" | "half";
 };
+
+export const CADENCE_LABEL = { quarter: "every 3 months", half: "twice a year" } as const;
 
 /** What a pick adds up to: its price, times the hours when it's sold by the hour. */
 export const pickTotal = (p: Pick<QuotePick, "price" | "qty">) => (p.price ?? 0) * (p.qty ?? 1);
@@ -294,6 +298,7 @@ export function cleanQuote(v: unknown): Quote | null {
         price: x.price === null || x.price === undefined || x.price === "" ? null : (() => { const n = Number(x.price); return Number.isFinite(n) && Math.abs(n) <= 10_000_000 ? Math.round(n * 100) / 100 : null; })(),
         ...(typeof x.offerId === "string" ? { offerId: str(x.offerId, 40) } : {}),
         ...(typeof x.autoFor === "string" ? { autoFor: str(x.autoFor, 40) } : {}),
+        ...(x.cadence === "quarter" || x.cadence === "half" ? { cadence: x.cadence as "quarter" | "half" } : {}),
         ...(x.unit === "hour" ? { unit: "hour" as const, qty: Math.max(1, Math.min(100, Math.round(num(x.qty, 100) ?? 1))) } : {}),
         ...(Array.isArray(x.includes) ? { includes: x.includes.slice(0, 40).map((i) => str(i, 200)).filter(Boolean) } : {}),
       };

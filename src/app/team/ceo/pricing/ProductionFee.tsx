@@ -31,7 +31,7 @@ export function ProductionFee({ quotes, members, hourlyRate }: { quotes: { id: s
   const [s, setS] = useState<State>(() => ({ ...START, people: [{ ...START.people[0], rate: String(hourlyRate) }] }));
   const [quoteId, setQuoteId] = useState(quotes[0]?.id ?? "");
   // Once for this shoot, or every month for clients with monthly content shoots.
-  const [often, setOften] = useState<"one_time" | "monthly">("one_time");
+  const [often, setOften] = useState<"once" | "month" | "quarter" | "half">("once");
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   // Keep a draft on this computer, so a half-built fee isn't lost.
@@ -169,9 +169,11 @@ export function ProductionFee({ quotes, members, hourlyRate }: { quotes: { id: s
           {quotes.length ? (
             <div className="pf-add">
               <label htmlFor="pf-often" className="note">Billed</label>
-              <select className="sel" id="pf-often" value={often} onChange={(e) => setOften(e.target.value as "one_time" | "monthly")}>
-                <option value="one_time">Once, for this shoot</option>
-                <option value="monthly">Every month (monthly content shoots)</option>
+              <select className="sel" id="pf-often" value={often} onChange={(e) => setOften(e.target.value as typeof often)}>
+                <option value="once">Once, for this shoot</option>
+                <option value="month">Every month (monthly shoots)</option>
+                <option value="quarter">Every 3 months (quarterly shoots)</option>
+                <option value="half">Twice a year</option>
               </select>
               <label htmlFor="pf-quote" className="note">Add it to a saved quote</label>
               <div className="row" style={{ alignItems: "center", gap: 8 }}>
@@ -179,7 +181,7 @@ export function ProductionFee({ quotes, members, hourlyRate }: { quotes: { id: s
                   {quotes.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
                 </select>
                 <button type="button" className="btn sm" disabled={pending || !total || !quoteId} onClick={() => start(async () => {
-                  const r = await addPickToQuote(quoteId, { id: newId(), label: `Production Fee${s.destination ? `: ${s.destination}` : ""}`, group: "production", kind: often, price: total, includes: covers });
+                  const r = await addPickToQuote(quoteId, { id: newId(), label: `Production Fee${s.destination ? `: ${s.destination}` : ""}`, group: "production", kind: often === "month" ? "monthly" : "one_time", ...(often === "quarter" || often === "half" ? { cadence: often } : {}), price: total, includes: covers });
                   setMsg(r.error ?? `Added to ${quotes.find((q) => q.id === quoteId)?.name}.`);
                 })}>{pending ? "Adding…" : "Add To Quote"}</button>
               </div>
