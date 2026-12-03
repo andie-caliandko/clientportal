@@ -2085,3 +2085,31 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .sq-actions { display: inline-flex; align-items: center; gap: 6px; }
 .sq-archived .sq-list li { opacity: .75; }
 .sq-archived summary { cursor: pointer; }
+
+/* Team capacity: a donut for everyone together, a bar for each person. */
+:root { --cap-open: color-mix(in srgb, var(--sage) 70%, var(--surface)); }
+.cap-setting { display: inline-flex; align-items: center; gap: 8px; }
+.cap-setting .trk-num .input { width: 64px; text-align: right; }
+.cap-body { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
+.cap-donut { position: relative; margin: 0; width: 150px; height: 150px; flex: none; }
+.cap-donut figcaption { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.cap-donut figcaption b { font-family: var(--serif); font-weight: 400; font-size: 1.8rem; color: var(--head); line-height: 1; }
+.cap-donut figcaption span { font-size: .76rem; color: var(--ink-2); }
+.cap-summary { flex: 1; min-width: 220px; display: grid; gap: 6px; }
+.cap-summary p { margin: 0; }
+.cap-legend { list-style: none; margin: 4px 0 0; padding: 0; display: flex; gap: 14px; font-size: .76rem; color: var(--ink-2); }
+.cap-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.cap-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.cap-legend .booked { background: var(--primary); } .cap-legend .open { background: var(--cap-open); } .cap-legend .over { background: var(--crit); }
+.cap-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cap-people li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 110px; align-items: center; gap: 12px; }
+.cap-name { display: grid; line-height: 1.25; }
+.cap-name b { color: var(--head); font-size: .92rem; }
+.cap-name .note { font-size: .76rem; }
+.cap-bar { height: 12px; border-radius: 999px; background: var(--cap-open); overflow: hidden; }
+.cap-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width .3s; }
+.cap-bar i.near { background: var(--warn); }
+.cap-bar i.over { background: var(--crit); }
+.cap-num { font-size: .84rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+@media (max-width: 600px) { .cap-people li { grid-template-columns: 1fr auto; } .cap-bar { grid-column: 1 / -1; grid-row: 2; } }
+@media (prefers-reduced-motion: reduce) { .cap-bar i { transition: none; } }

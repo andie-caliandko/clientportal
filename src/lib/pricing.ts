@@ -86,6 +86,8 @@ export type PricingSettings = {
   hourlyRate?: number;
   /** Hours one post takes (making, writing, scheduling), for pricing more or fewer posts. */
   hoursPerPost?: number;
+  /** Hours a week one account takes, for the capacity chart. */
+  hoursPerAccount?: number;
 };
 
 export const DEFAULT_HOURLY = 100;
@@ -243,6 +245,7 @@ export function cleanSettings(v: unknown): PricingSettings | null {
   if ("clients" in s) out.clients = numMap(s.clients, 1000);
   if ("hourlyRate" in s) out.hourlyRate = num(s.hourlyRate, 10_000);
   if ("hoursPerPost" in s) out.hoursPerPost = num(s.hoursPerPost, 50);
+  if ("hoursPerAccount" in s) out.hoursPerAccount = num(s.hoursPerAccount, 100);
   return Object.keys(out).length ? out : null;
 }
 

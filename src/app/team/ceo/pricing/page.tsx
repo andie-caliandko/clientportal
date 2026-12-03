@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isOwner } from "@/lib/ceo";
-import { DEFAULT_HOURLY, rates } from "@/lib/pricing";
+import { DEFAULT_HOURLY, rates, WEEKS } from "@/lib/pricing";
 import { loadPricing } from "@/lib/pricing.server";
 import { requireTeam } from "@/lib/session";
-import { OffersView } from "./OffersView";
 import { QuoteEditor } from "./QuotesView";
 import { QuoteBuilder } from "./QuoteBuilder";
 import { SavedQuotes } from "./SavedQuotes";
@@ -31,16 +30,25 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: agency.timezone }).format(new Date());
   const [p, { data: clientRows }] = await Promise.all([
     loadPricing(agency.id, today.slice(0, 7)),
-    (await createClient()).from("clients").select("id, name").is("archived_at", null).order("name"),
+    (await createClient()).from("clients").select("id, name, account_manager_id").is("archived_at", null).order("name"),
   ]);
   const clients = clientRows ?? [];
   const r = rates(p.settings, p.team.lines, p.expenses.lines);
 
   let body: React.ReactNode;
-  if (view === "numbers") body = <>
-    <RatesView initial={p.settings} offers={p.offers} team={p.team} expenses={p.expenses} />
-    <OffersView initial={p.offers} r={r} />
-  </>;
+  if (view === "numbers") {
+    // Accounts each person manages: you, plus everyone on team pay (matched to their login by first name).
+    const { data: members } = await (await createClient()).from("agency_members").select("user_id, display_name").eq("agency_id", agency.id);
+    const first = (n: string) => n.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+    const count = (uid?: string) => (uid ? clients.filter((c) => c.account_manager_id === uid).length : 0);
+    const workload = [
+      { name: "You", accounts: count(userId), isYou: true },
+      ...p.team.lines.map((t) => ({ name: t.label, accounts: count((members ?? []).find((m) => first(m.display_name) === first(t.label))?.user_id) })),
+    ];
+    const base = p.offers.find((o) => o.group === "package" && o.price !== null && (o.items?.length ?? 0) > 0);
+    const perAccount = base ? Math.round((base.items.reduce((n, i) => n + i.hours, 0) / WEEKS) * 10) / 10 : 5;
+    body = <RatesView initial={p.settings} team={p.team} expenses={p.expenses} workload={workload} defaultPerAccount={perAccount} />;
+  }
   else if (view === "production") body = <ProductionFee quotes={p.quotes.filter((q) => q.picks).map((q) => ({ id: q.id, name: q.name }))}
     members={p.team.lines.map((t) => t.label).filter(Boolean)} hourlyRate={p.settings.hourlyRate ?? DEFAULT_HOURLY} />;
   else if (sp.quote) {

@@ -3,15 +3,20 @@
 import Link from "next/link";
 import { useState } from "react";
 import { fmtMoney, fmtNum, fmtPct, monthName } from "@/lib/ceoTracker";
-import { capacity, rates, WEEKS, type Line, type Offer, type PricingSettings } from "@/lib/pricing";
+import { DEFAULT_HOURLY, rates, WEEKS, type Line, type PricingSettings } from "@/lib/pricing";
 import { Num, SaveNote, type SaveState } from "../tracker/TrackerBits";
 import { savePricingSettings } from "./actions";
 
-export function RatesView({ initial, offers, team, expenses }: {
+/** Who manages how many accounts in the portal (you and each teammate on team pay). */
+export type Workload = { name: string; accounts: number; isYou?: boolean };
+
+export function RatesView({ initial, team, expenses, workload, defaultPerAccount }: {
   initial: PricingSettings;
-  offers: Offer[];
   team: { lines: Line[]; month: string | null };
   expenses: { lines: Line[]; month: string | null };
+  workload: Workload[];
+  /** A starting guess for hours a week per account (your base package's hours over 4 weeks). */
+  defaultPerAccount: number;
 }) {
   const [s, setS] = useState(initial);
   const [state, setState] = useState<SaveState>("idle");
@@ -22,28 +27,45 @@ export function RatesView({ initial, offers, team, expenses }: {
     setState(r.error ? "error" : "saved");
   };
   const r = rates(s, team.lines, expenses.lines);
-  const cap = capacity(offers, s.clients, r);
+  const rate = s.hourlyRate ?? DEFAULT_HOURLY;
+  const earnMonth = (s.myHours ?? 0) * WEEKS * rate;
+  const goalMonth = r.salaryMonth;
   const from = (m: string | null) => (m ? `from your ${monthName(m)} monthly close-out` : "add it in your monthly close-out");
+
+  // Capacity: each person's hours a week against the accounts they manage.
+  const perAccount = s.hoursPerAccount ?? defaultPerAccount;
+  const people = workload.map((w) => {
+    const hours = w.isYou ? s.myHours ?? 0 : s.teamHours?.[w.name] ?? 0;
+    const booked = w.accounts * perAccount;
+    return { ...w, hours, booked, share: hours > 0 ? booked / hours : null };
+  });
+  const totalHours = people.reduce((n, p) => n + p.hours, 0);
+  const totalBooked = people.reduce((n, p) => n + p.booked, 0);
+  const teamShare = totalHours > 0 ? totalBooked / totalHours : 0;
+  const open = Math.max(0, totalHours - totalBooked);
+  const roomFor = perAccount > 0 ? Math.floor(open / perAccount) : 0;
+  const R = 52, C = 2 * Math.PI * R;
+  const used = Math.min(1, teamShare);
 
   return (
     <div className="trk">
       <div className="trk-savebar"><SaveNote state={state} /></div>
       <section className="stats prc-rates">
         <div className="stat">
-          <b>{fmtMoney(r.sheetRate)}<small>/hr</small></b>
-          <span>Your rate: your salary goal over your own hours, like your spreadsheet</span>
+          <b>{fmtMoney(rate)}<small>/hr</small></b>
+          <span>Your hourly rate · change it in Edit Menu &amp; Prices</span>
         </div>
         <div className="stat calc">
           <b>{fmtMoney(r.fullRate)}<small>/hr</small></b>
-          <span>Full-cost rate: covers your salary, team pay, expenses and {fmtPct(r.margin)} profit over everyone&apos;s hours</span>
+          <span>Full-cost rate: covers your salary, team pay, expenses and {fmtPct(r.margin)} profit</span>
+        </div>
+        <div className="stat">
+          <b>{fmtMoney(earnMonth)}</b>
+          <span>What your hours earn a month at {fmtMoney(rate)}/hr</span>
         </div>
         <div className="stat">
           <b>{fmtMoney(r.needed)}</b>
-          <span>Revenue you need each month</span>
-        </div>
-        <div className="stat">
-          <b>{fmtNum(r.billable, 0)}<small> hrs</small></b>
-          <span>Hours you and your team have each month</span>
+          <span>Revenue the business needs each month</span>
         </div>
       </section>
 
@@ -54,14 +76,18 @@ export function RatesView({ initial, offers, team, expenses }: {
             <div><dt><label htmlFor="p-salary">Yearly salary goal (gross)</label></dt><dd><Num id="p-salary" kind="money" label="Yearly salary goal" value={s.salary} onSave={(n) => save({ salary: n ?? 0 })} /></dd></div>
             <div><dt><label htmlFor="p-hours">Your hours a week</label></dt><dd><Num id="p-hours" label="Your hours a week" value={s.myHours} onSave={(n) => save({ myHours: n ?? 0 })} /></dd></div>
             <div><dt><label htmlFor="p-margin">Profit on top of costs</label></dt><dd><Num id="p-margin" kind="pct" label="Profit on top of costs" value={s.margin ?? 0.2} onSave={(n) => save({ margin: n ?? 0 })} /></dd></div>
-            <div><dt>Salary each month</dt><dd>{fmtMoney(r.salaryMonth)}</dd></div>
-            <div><dt>Your hours each month</dt><dd>{fmtNum(r.myMonth, 0)}</dd></div>
+            <div><dt>Salary goal each month</dt><dd>{fmtMoney(goalMonth)}</dd></div>
+            <div><dt>Your hours at {fmtMoney(rate)}/hr</dt><dd>{fmtMoney(earnMonth)} / mo</dd></div>
+            <div className="strong"><dt>{earnMonth >= goalMonth ? "Above your salary goal" : "Short of your salary goal"}</dt><dd>{fmtMoney(Math.abs(earnMonth - goalMonth))} / mo</dd></div>
           </dl>
-          <p className="note">Months count as {WEEKS} weeks, the same as your spreadsheet.</p>
+          <p className="note">
+            {goalMonth > 0 && rate > 0 ? `To hit your salary goal at ${fmtMoney(rate)}/hr, you need ${fmtNum(goalMonth / rate / WEEKS, 1)} billable hours a week.` : "Add your salary goal and hours."}
+            {" "}Months count as {WEEKS} weeks.
+          </p>
         </section>
 
         <section className="panel">
-          <h2>Team &amp; expenses</h2>
+          <h2>Team &amp; Expenses</h2>
           <p className="note">Pay is {from(team.month)}. Add each person&apos;s billable hours a week so the full-cost rate and capacity count them.</p>
           {r.people.length ? (
             <div className="tablewrap">
@@ -88,38 +114,48 @@ export function RatesView({ initial, offers, team, expenses }: {
         </section>
       </div>
 
-      <section className="panel">
-        <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2>Capacity</h2>
-          <span className="note">{fmtNum(cap.used, 1)} of {fmtNum(cap.available, 0)} hours a month booked</span>
+      <section className="panel cap">
+        <div className="sec-head">
+          <h2>Team Capacity</h2>
+          <span className="cap-setting">
+            <label htmlFor="p-per-account" className="note">Hours a week per account</label>
+            <Num id="p-per-account" label="Hours a week per account" value={perAccount} onSave={(n) => save({ hoursPerAccount: n ?? defaultPerAccount })} />
+          </span>
         </div>
-        <div className="prc-meter" role="img" aria-label={`${fmtPct(cap.share)} of your hours are booked`}>
-          <i style={{ "--w": Math.min(1, cap.share ?? 0) } as React.CSSProperties} className={cap.left < 0 ? "over" : ""} />
-        </div>
-        <p className={cap.left < 0 ? "error" : "note"}>
-          {cap.available <= 0 ? "Add your hours above to see how many clients fit."
-            : cap.left < 0 ? `Over by ${fmtNum(-cap.left, 1)} hours a month. Add team hours or raise prices before taking anyone else on.`
-            : `${fmtNum(cap.left, 1)} hours a month left.`}
-        </p>
-        {cap.rows.length ? (
-          <div className="tablewrap">
-            <table className="prc-table">
-              <thead><tr><th scope="col">Monthly offer</th><th scope="col">Hours each</th><th scope="col">Clients now</th><th scope="col">Hours</th><th scope="col">Room for</th></tr></thead>
-              <tbody>
-                {cap.rows.map((x) => (
-                  <tr key={x.offer.id}>
-                    <th scope="row">{x.offer.name}</th>
-                    <td className="kn">{fmtNum(x.hours, 1)}</td>
-                    <td><Num label={`Clients on ${x.offer.name}`} value={s.clients?.[x.offer.id]} placeholder="0"
-                      onSave={(n) => save({ clients: { ...(s.clients ?? {}), [x.offer.id]: n ?? 0 } })} /></td>
-                    <td className="kn">{fmtNum(x.total, 1)}</td>
-                    <td className="kn">{x.room === null ? "—" : `${x.room} more`}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="cap-body">
+          <figure className="cap-donut" aria-label={`${fmtPct(teamShare)} of the team's hours are booked`}>
+            <svg viewBox="0 0 140 140" width="150" height="150" role="img" aria-hidden="true">
+              <circle cx="70" cy="70" r={R} fill="none" stroke="var(--cap-open)" strokeWidth="16" />
+              <circle cx="70" cy="70" r={R} fill="none" stroke={teamShare > 1 ? "var(--crit)" : teamShare > 0.85 ? "var(--warn)" : "var(--primary)"} strokeWidth="16"
+                strokeDasharray={`${used * C} ${C}`} transform="rotate(-90 70 70)" strokeLinecap="round" />
+            </svg>
+            <figcaption><b>{totalHours ? fmtPct(teamShare) : "—"}</b><span>booked</span></figcaption>
+          </figure>
+          <div className="cap-summary">
+            <p><b>{fmtNum(totalBooked, 0)}</b> of <b>{fmtNum(totalHours, 0)}</b> team hours a week are booked across {people.reduce((n, p) => n + p.accounts, 0)} accounts.</p>
+            <p className={teamShare > 1 ? "error" : "note"}>
+              {!totalHours ? "Add hours a week for you and your team to see capacity."
+                : teamShare > 1 ? `Over capacity by ${fmtNum(totalBooked - totalHours, 0)} hours a week. Add hours or help before taking on another account.`
+                : `${fmtNum(open, 0)} hours open: room for about ${roomFor} more account${roomFor === 1 ? "" : "s"}.`}
+            </p>
+            <ul className="cap-legend" aria-hidden="true"><li><i className="booked" />Booked</li><li><i className="open" />Open</li><li><i className="over" />Over</li></ul>
           </div>
-        ) : <p className="note">Add monthly offers under Offer suite to see how many fit.</p>}
+        </div>
+        <ul className="cap-people">
+          {people.map((p) => {
+            const pct = p.share === null ? 0 : Math.min(1, p.share);
+            return (
+              <li key={p.name}>
+                <span className="cap-name"><b>{p.isYou ? "You" : p.name}</b><span className="note">{p.accounts} account{p.accounts === 1 ? "" : "s"}</span></span>
+                <span className="cap-bar" role="img" aria-label={p.hours ? `${fmtNum(p.booked, 0)} of ${fmtNum(p.hours, 0)} hours booked` : "No hours set"}>
+                  <i className={p.share !== null && p.share > 1 ? "over" : p.share !== null && p.share > 0.85 ? "near" : ""} style={{ width: `${pct * 100}%` }} />
+                </span>
+                <span className="cap-num">{p.hours ? `${fmtNum(p.booked, 0)} / ${fmtNum(p.hours, 0)} hrs` : <span className="note">Add hours</span>}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="note">Accounts come from who&apos;s the account manager on each active client in the portal. Hours a week are from You and Team &amp; Expenses above.</p>
       </section>
     </div>
   );
