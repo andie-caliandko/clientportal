@@ -47,3 +47,17 @@ export async function deleteQuote(id: string): Promise<Result> {
   const { error } = await (await createClient()).from("ceo_sheets").delete().eq("agency_id", v.agency.id).eq("key", `quote:${id}`);
   return error ? { error: "That quote couldn't be deleted." } : { ok: true };
 }
+
+/** Add one line (like a production fee) to a saved quote made in the quote builder. */
+export async function addPickToQuote(quoteId: string, pick: unknown): Promise<Result> {
+  const v = await requireOwner();
+  if (!/^[\w-]{1,40}$/.test(quoteId)) return { error: "That quote wasn't found." };
+  const supabase = await createClient();
+  const { data } = await supabase.from("ceo_sheets").select("data").eq("agency_id", v.agency.id).eq("key", `quote:${quoteId}`).maybeSingle();
+  if (!data) return { error: "That quote wasn't found." };
+  const current = data.data as Record<string, unknown>;
+  const q = cleanQuote({ ...current, id: quoteId, picks: [...((current.picks as unknown[]) ?? []), pick] });
+  if (!q) return { error: "That couldn't be added." };
+  const { id, ...rest } = q;
+  return patch(v.agency.id, `quote:${id}`, rest);
+}

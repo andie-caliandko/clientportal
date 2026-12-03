@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isOwner } from "@/lib/ceo";
-import { rates } from "@/lib/pricing";
+import { DEFAULT_HOURLY, rates } from "@/lib/pricing";
 import { loadPricing } from "@/lib/pricing.server";
 import { requireTeam } from "@/lib/session";
 import { OffersView } from "./OffersView";
 import { QuoteEditor } from "./QuotesView";
 import { QuoteBuilder } from "./QuoteBuilder";
 import { SavedQuotes } from "./SavedQuotes";
+import { ProductionFee } from "./ProductionFee";
 import { createClient } from "@/lib/supabase/server";
 import { RatesView } from "./RatesView";
 
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 const VIEWS = [
   { id: "build", label: "Build A Quote" },
   { id: "quotes", label: "Saved Quotes" },
+  { id: "production", label: "Production Fees" },
   { id: "numbers", label: "Behind The Numbers" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
@@ -39,6 +41,8 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
     <RatesView initial={p.settings} offers={p.offers} team={p.team} expenses={p.expenses} />
     <OffersView initial={p.offers} r={r} />
   </>;
+  else if (view === "production") body = <ProductionFee quotes={p.quotes.filter((q) => q.picks).map((q) => ({ id: q.id, name: q.name }))}
+    members={p.team.lines.map((t) => t.label).filter(Boolean)} hourlyRate={p.settings.hourlyRate ?? DEFAULT_HOURLY} />;
   else if (view === "quotes") body = <SavedQuotes quotes={p.quotes} clients={clients} r={r} />;
   else if (sp.quote) {
     const q = p.quotes.find((x) => x.id === sp.quote);

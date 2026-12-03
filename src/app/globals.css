@@ -2059,3 +2059,25 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .qb-card-hours button:disabled { opacity: .4; cursor: default; }
 .qb-card-hours b { min-width: 3.4ch; text-align: center; color: var(--head); font-weight: 600; }
 .qb-card-hours small { margin-left: 2px; }
+
+/* Production fee calculator. */
+.pf-card { gap: 10px; }
+.pf-card h2 { font-size: 1.25rem; }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+.pf-wide { grid-column: span 2; }
+.pf-field label, .pf-label { font-size: .8rem; color: var(--ink-2); }
+.pf-field { display: grid; gap: 4px; }
+.pf-input { display: flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.pf-input .input { min-width: 0; width: 100%; }
+.pf .input { padding: .45em .65em; font-size: .9rem; }
+.pf-people { display: grid; gap: 6px; }
+.pf-person { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr) minmax(0, .9fr) 28px; gap: 8px; align-items: center; }
+.pf-head span { font-size: .72rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: .08em; }
+.pf-extra { display: grid; grid-template-columns: minmax(0, 1fr) 130px 28px; gap: 8px; align-items: center; }
+.pf-title { font-size: 1.35rem; }
+.pf-dl { margin: 0; }
+.pf-covers h3 { font-family: var(--label); font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 6px; }
+.pf-covers ul { margin: 0; padding-left: 18px; font-size: .86rem; display: grid; gap: 2px; }
+.pf-add { display: grid; gap: 6px; }
+.pf-add .sel { flex: 1; min-width: 0; }
+@media (max-width: 640px) { .pf-wide { grid-column: auto; } .pf-person { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
