@@ -105,7 +105,7 @@ export async function clientActivity(clientId: string, activity: {
 export async function emailClient(clientId: string, subject: string, body: string, opts: { replyTo?: string; cc?: string[] } = {}) {
   const admin = createAdminClient();
   const { data } = await admin.from("client_users").select("email").eq("client_id", clientId);
-  await sendEmail((data ?? []).map((u) => u.email), subject, `${body}\n\n${process.env.NEXT_PUBLIC_SITE_URL}/portal`, opts);
+  return sendEmail((data ?? []).map((u) => u.email), subject, `${body}\n\n${process.env.NEXT_PUBLIC_SITE_URL}/portal`, opts);
 }
 
 /** Tell teammates they've been put on a client (a notification and an email). Skips whoever did it. */

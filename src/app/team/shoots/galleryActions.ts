@@ -96,11 +96,12 @@ export async function sendGallery(shootId: string): Promise<Result> {
   const when = new Date(`${shoot.shoot_date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric" });
   const link = `/portal/shoots?gallery=${shootId}`;
   await notifyClient(shoot.client_id, { kind: "task", title: again ? "Your shoot gallery was updated" : "Your shoot gallery is ready", body: `Content shoot · ${when}`, link });
-  await emailClient(shoot.client_id, again ? "Your content shoot gallery was updated" : "Your content shoot gallery is ready",
+  const emailed = await emailClient(shoot.client_id, again ? "Your content shoot gallery was updated" : "Your content shoot gallery is ready",
     `The photos and videos from your ${when} content shoot are ready to view and download in your portal.\n\n${process.env.NEXT_PUBLIC_SITE_URL}${link}`,
     { cc: [v.member.email], replyTo: v.member.email });
   refresh(shootId);
-  return { ok: again ? "Sent again. You were CC'd." : "Gallery sent. You were CC'd." };
+  const cc = emailed ? " You were CC'd on the email." : "";
+  return { ok: (again ? "Sent again." : "Gallery sent.") + cc };
 }
 
 /** Take the gallery out of the client's portal (nothing is deleted). */
