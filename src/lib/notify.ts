@@ -21,9 +21,11 @@ function toHtml(text: string, buttonLabel = "Open your portal") {
 }
 
 /** Sends an email through Resend, or logs it when email isn't set up yet. */
-export async function sendEmail(to: string[], subject: string, text: string, opts: { button?: string; replyTo?: string } = {}) {
+export async function sendEmail(to: string[], subject: string, text: string, opts: { button?: string; replyTo?: string; cc?: string[] } = {}) {
   const recipients = [...new Set(to.filter(Boolean))];
   if (!recipients.length) return;
+  const lower = new Set(recipients.map((e) => e.toLowerCase()));
+  const cc = [...new Set((opts.cc ?? []).filter((e) => e && !lower.has(e.toLowerCase())))];
   const key = process.env.RESEND_API_KEY;
   const from = process.env.NOTIFY_FROM;
   if (!key || !from) {
@@ -33,7 +35,7 @@ export async function sendEmail(to: string[], subject: string, text: string, opt
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: recipients, subject, text, html: toHtml(text, opts.button), ...(opts.replyTo ? { reply_to: opts.replyTo } : {}) }),
+    body: JSON.stringify({ from, to: recipients, subject, text, html: toHtml(text, opts.button), ...(opts.replyTo ? { reply_to: opts.replyTo } : {}), ...(cc.length ? { cc } : {}) }),
   });
   if (!res.ok) console.error("Email failed", res.status, await res.text());
   return res.ok;
@@ -100,10 +102,10 @@ export async function clientActivity(clientId: string, activity: {
 }
 
 /** Emails everyone on a client's portal. */
-export async function emailClient(clientId: string, subject: string, body: string) {
+export async function emailClient(clientId: string, subject: string, body: string, opts: { replyTo?: string; cc?: string[] } = {}) {
   const admin = createAdminClient();
   const { data } = await admin.from("client_users").select("email").eq("client_id", clientId);
-  await sendEmail((data ?? []).map((u) => u.email), subject, `${body}\n\n${process.env.NEXT_PUBLIC_SITE_URL}/portal`);
+  await sendEmail((data ?? []).map((u) => u.email), subject, `${body}\n\n${process.env.NEXT_PUBLIC_SITE_URL}/portal`, opts);
 }
 
 /** Tell teammates they've been put on a client (a notification and an email). Skips whoever did it. */

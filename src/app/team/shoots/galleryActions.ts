@@ -85,7 +85,7 @@ export async function setGalleryCover(shootId: string, itemId: string): Promise<
 
 /** Put the gallery in the client's portal and let them know (again, if it's already there). */
 export async function sendGallery(shootId: string): Promise<Result> {
-  await requireTeam();
+  const v = await requireTeam();
   const shoot = await shootFor(shootId);
   if (!shoot) return { error: "That shoot wasn't found." };
   const { count } = await (await createClient()).from("shoot_gallery_items").select("id", { count: "exact", head: true }).eq("shoot_id", shootId);
@@ -97,9 +97,10 @@ export async function sendGallery(shootId: string): Promise<Result> {
   const link = `/portal/shoots?gallery=${shootId}`;
   await notifyClient(shoot.client_id, { kind: "task", title: again ? "Your shoot gallery was updated" : "Your shoot gallery is ready", body: `Content shoot · ${when}`, link });
   await emailClient(shoot.client_id, again ? "Your content shoot gallery was updated" : "Your content shoot gallery is ready",
-    `The photos and videos from your ${when} content shoot are ready to view and download in your portal.\n\n${process.env.NEXT_PUBLIC_SITE_URL}${link}`);
+    `The photos and videos from your ${when} content shoot are ready to view and download in your portal.\n\n${process.env.NEXT_PUBLIC_SITE_URL}${link}`,
+    { cc: [v.member.email], replyTo: v.member.email });
   refresh(shootId);
-  return { ok: again ? "Sent again." : "Gallery sent." };
+  return { ok: again ? "Sent again. You were CC'd." : "Gallery sent. You were CC'd." };
 }
 
 /** Take the gallery out of the client's portal (nothing is deleted). */
@@ -172,7 +173,7 @@ export async function galleryEmailRecipients(shootId: string): Promise<string[]>
 
 /**
  * Emails the gallery's share link (made now if there isn't one), for clients who aren't in the portal.
- * Each address gets its own email (never CC'd together). Replies go to whoever on the team sent it.
+ * Each address gets its own email (never CC'd together). Whoever on the team sent it is CC'd on each one and gets the replies.
  */
 export async function emailGalleryLink(shootId: string, to: string, note: string): Promise<Result> {
   const v = await requireTeam();
@@ -193,14 +194,14 @@ export async function emailGalleryLink(shootId: string, to: string, note: string
     url,
   ].join("\n\n");
   // One email per person, so nobody sees who else got it.
-  const results = await Promise.all(emails.map((e) => sendEmail([e], "Your content shoot gallery is ready", body, { button: "View your gallery", replyTo: v.member.email })));
+  const results = await Promise.all(emails.map((e) => sendEmail([e], "Your content shoot gallery is ready", body, { button: "View your gallery", replyTo: v.member.email, cc: [v.member.email] })));
   if (results.every((r) => r === undefined)) return { error: "Email isn't set up on this site, so nothing was sent. Copy the link instead." };
   const sent = emails.filter((_, i) => results[i] === true), failed = emails.filter((_, i) => results[i] !== true);
   if (!sent.length) return { error: "The email didn't send. Try again in a minute." };
   // Counts as delivered once it's gone to the client themselves (not only to, say, a teammate).
   if ((await clientEmails(shoot.client_id)).some((e) => sent.includes(e))) await markDelivered(shootId);
   if (failed.length) return { error: `Sent to ${sent.join(", ")}, but not to ${failed.join(", ")}. Try those again.` };
-  return { ok: `Sent separately to ${sent.join(", ")}.` };
+  return { ok: `Sent separately to ${sent.join(", ")}. You were CC'd on each.` };
 }
 
 /** For a gallery that reached the client some other way (a texted link, an earlier email): mark it sent and complete. */
