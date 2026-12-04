@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
 import { avatarUrl } from "@/app/Avatar";
 import { REPEATS } from "@/lib/recurring";
+import { findLinks } from "@/app/Linkify";
 import type { ProposedTask } from "./actions";
 import { PhotoCropper } from "@/app/PhotoCropper";
 import {
@@ -519,6 +520,8 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
   const [client, setClient] = useState(task.client);
   const [assignee, setAssignee] = useState(task.assignee);
   const [due, setDue] = useState(task.due);
+  const [note, setNote] = useState(task.note);
+  const noteLinks = [...new Map(findLinks(note).filter((p) => p.href).map((p) => [p.href, p])).values()];
   // Done is the Mark Complete button; the dropdown covers the rest.
   const [status, setStatus] = useState(task.status === "done" ? "done" : task.status);
   const [state, action, pending] = useActionState(updateTask, {});
@@ -627,8 +630,13 @@ export function EditTaskForm({ task, clients, people, readOnly, closeOnSave = fa
 
         <div className="tdet-desc">
           <label htmlFor="e-note">Description</label>
-          <textarea className="input" id="e-note" name="note" defaultValue={task.note}
+          <textarea className="input" id="e-note" name="note" defaultValue={task.note} onChange={(e) => setNote(e.target.value)}
             placeholder="Details, links, anything the assignee needs" />
+          {noteLinks.length > 0 && (
+            <ul className="tdet-links" aria-label="Links in the description">
+              {noteLinks.map((l) => <li key={l.href}><a href={l.href} target="_blank" rel="noopener noreferrer" className="autolink">↗ {l.text}</a></li>)}
+            </ul>
+          )}
         </div>
       </fieldset>
       {state.error && <p className="error">{state.error}</p>}

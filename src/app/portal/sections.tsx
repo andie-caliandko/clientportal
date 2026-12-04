@@ -1,4 +1,5 @@
 import { Avatar } from "@/app/Avatar";
+import { Linkify } from "@/app/Linkify";
 import { cache } from "react";
 import Link from "next/link";
 import { formatDue } from "@/lib/approval";
@@ -393,7 +394,7 @@ export async function MessagesSection(ctx: PortalCtx) {
                     {mine && !ctx.preview ? "You" : m.author_name} ·{" "}
                     {new Date(m.created_at).toLocaleString("en-US", { timeZone: ctx.agency.timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                   </small>
-                  {m.body}
+                  <Linkify text={m.body} />
                   <MessageFiles files={m.attachments} urls={fileUrls} />
                 </div>
               </div>

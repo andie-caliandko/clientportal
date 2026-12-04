@@ -1,4 +1,5 @@
 import { loadShoots } from "@/lib/shootsData";
+import { Linkify } from "@/app/Linkify";
 import { ShootEditor } from "@/app/team/shoots/ShootForms";
 import { ShootList } from "@/app/team/shoots/ShootList";
 import { slackChannelInfo } from "@/lib/slack";
@@ -219,7 +220,7 @@ export default async function ClientDetail({
           {[...((messages.data ?? []) as Message[])].reverse().map((m) => (
             <div key={m.id} className={`msg ${m.author_kind === "team" ? "me" : ""}`}>
               <Avatar name={m.author_name} path={photoOf(m)} />
-              <div className="bubble"><small>{m.author_name} · {short(m.created_at)}</small>{m.body}<MessageFiles files={m.attachments} urls={messageFileUrls} /></div>
+              <div className="bubble"><small>{m.author_name} · {short(m.created_at)}</small><Linkify text={m.body} /><MessageFiles files={m.attachments} urls={messageFileUrls} /></div>
             </div>
           ))}
         </ScrollToLatest>
@@ -364,7 +365,7 @@ export default async function ClientDetail({
                   {finishedByClient.map((t) => (
                     <li key={t.id} style={{ display: "grid", gap: 4 }}>
                       <span><b>{t.title}</b> <span className="note">· {names.get(t.client_assignee_id!)} · {t.completed_at ? short(t.completed_at) : ""}</span></span>
-                      {t.completion_comment && <span className="note">&ldquo;{t.completion_comment}&rdquo;</span>}
+                      {t.completion_comment && <span className="note">&ldquo;<Linkify text={t.completion_comment} />&rdquo;</span>}
                       {t.completion_file_path && <FileLink path={t.completion_file_path} />}
                     </li>
                   ))}

@@ -2123,3 +2123,10 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .cap-num small.off { color: var(--accent); font-weight: 600; }
 .cap-actual { font-size: .88rem; }
 .cap-people li { grid-template-columns: 150px minmax(0, 1fr) 130px; }
+
+/* Links people paste into messages and tasks */
+.autolink { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+.autolink:hover { text-decoration-thickness: 2px; }
+.msg.me .bubble .autolink { color: inherit; }
+.tdet-links { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9em; }
+.tdet-links .autolink { color: var(--primary); }

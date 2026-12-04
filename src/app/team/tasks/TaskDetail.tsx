@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Linkify } from "@/app/Linkify";
 import { notFound } from "next/navigation";
 import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -73,7 +74,7 @@ export async function TaskDetail({ id, inModal = false }: { id: string; inModal?
       )}
       {(task.completion_comment || fileUrl) && (
         <div className="noteline">
-          {task.completion_comment && <p><b>Client&apos;s note:</b> {task.completion_comment}</p>}
+          {task.completion_comment && <p><b>Client&apos;s note:</b> <Linkify text={task.completion_comment} /></p>}
           {fileUrl && <FilePreview url={fileUrl} name={task.completion_file_path!.split("/").pop()!.replace(/^\d+-/, "")} label="Open the file they attached" />}
         </div>
       )}

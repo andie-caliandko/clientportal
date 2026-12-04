@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Linkify } from "@/app/Linkify";
 import { uploadResumable } from "@/lib/resumableUpload";
 import { completeClientTask } from "./actions";
 
@@ -33,7 +34,7 @@ export function ClientTasks({ tasks, folder, readOnly = false }: { tasks: Client
                 {openId !== t.id && (readOnly ? <button className="btn sm" disabled>Mark done</button> : <button className="btn sm" onClick={() => { setOpenId(t.id); setMessage({}); }}>Mark done</button>)}
               </span>
             </div>
-            {t.note && <p className="noteline">{t.note}</p>}
+            {t.note && <p className="noteline"><Linkify text={t.note} /></p>}
             {openId === t.id && (
               <DoneForm task={t} folder={folder} onCancel={() => setOpenId(null)}
                 onDone={(res) => { setMessage(res); if (res.ok) setOpenId(null); }} />
