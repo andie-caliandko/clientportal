@@ -43,7 +43,8 @@ export async function galleryCovers(shoots: { id: string; gallery_cover_id: stri
   const out = new Map<string, string | null>();
   for (const s of shoots) {
     let q = admin.from("shoot_gallery_items").select("*").eq("shoot_id", s.id);
-    q = s.gallery_cover_id ? q.eq("id", s.gallery_cover_id) : q.not("thumb_path", "is", null).order("position").order("created_at");
+    // With no cover picked, the first photo (never a video frame).
+    q = s.gallery_cover_id ? q.eq("id", s.gallery_cover_id) : q.not("thumb_path", "is", null).like("mime", "image/%").order("position").order("created_at");
     const { data } = await q.limit(1).maybeSingle();
     // Browsers can't show HEIC (iPhone) originals, so those keep the preview.
     const original = data?.mime?.startsWith("image/") && !/hei[cf]/i.test(data.mime) ? data.file_path : null;

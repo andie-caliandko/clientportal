@@ -26,12 +26,20 @@ export function GalleryView({ title, sub, cover, items: initial, canFavorite, zi
   zipName: string;
 }) {
   const [items, setItems] = useState(initial);
-  const [onlyFavs, setOnlyFavs] = useState(false);
+  const [view, setView] = useState<"all" | "photos" | "videos" | "favs">("all");
+  const onlyFavs = view === "favs";
   const [open, setOpen] = useState<number | null>(null);
   const [zip, setZip] = useState<string | null>(null);
   const [, start] = useTransition();
-  const shown = onlyFavs ? items.filter((i) => i.favorite) : items;
+  const videos = items.filter(isVideo), photos = items.filter((i) => !isVideo(i));
+  const mixed = videos.length > 0 && photos.length > 0;
+  // On All, photos come first and videos get their own section below, so the viewer's order matches the page.
+  const shown = view === "favs" ? items.filter((i) => i.favorite)
+    : view === "photos" ? photos
+    : view === "videos" ? videos
+    : [...photos, ...videos];
   const favs = items.filter((i) => i.favorite).length;
+  const label = view === "favs" ? "favorites" : view === "photos" ? "photos" : view === "videos" ? "videos" : "all";
 
   const heart = (id: string) => {
     const on = !items.find((i) => i.id === id)?.favorite;
@@ -62,7 +70,7 @@ export function GalleryView({ title, sub, cover, items: initial, canFavorite, zi
       const blob = await downloadZip(files()).blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${zipName}${onlyFavs ? " favorites" : ""}.zip`;
+      a.download = `${zipName}${label === "all" ? "" : ` ${label}`}.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
       setZip(null);
@@ -70,6 +78,24 @@ export function GalleryView({ title, sub, cover, items: initial, canFavorite, zi
       setZip("The download didn't finish. Try again, or download photos one at a time.");
     }
   };
+
+  const tile = (i: GalleryItem, k: number) => (
+    <li key={i.id}>
+      <button type="button" className="gallery-tile" onClick={() => setOpen(k)} aria-label={`Open ${i.name}`}
+        onPointerEnter={() => warm(i)} onPointerDown={() => warm(i)} onFocus={() => warm(i)}>
+        {i.thumb && !(isVideo(i) && i.thumb === i.url) ? (
+          <img src={i.thumb} alt="" loading="lazy" decoding="async" style={i.width && i.height ? { aspectRatio: `${i.width} / ${i.height}` } : undefined} />
+        ) : isVideo(i) ? (
+          <video src={`${i.url}#t=0.5`} preload="metadata" muted playsInline />
+        ) : <span className="gallery-file">{i.name}</span>}
+        {isVideo(i) && <span className="gallery-play" aria-hidden="true">▶</span>}
+      </button>
+      {(canFavorite || i.favorite) && (
+        <button type="button" className={`gallery-heart ${i.favorite ? "on" : ""}`} aria-pressed={i.favorite} aria-label={i.favorite ? "Remove from favorites" : "Add to favorites"}
+          disabled={!canFavorite} onClick={() => heart(i.id)}>{HEART(i.favorite)}</button>
+      )}
+    </li>
+  );
 
   return (
     <section className="gallery">
@@ -83,42 +109,39 @@ export function GalleryView({ title, sub, cover, items: initial, canFavorite, zi
       </header>
 
       <div className="gallery-bar">
-        {canFavorite || favs ? (
+        {canFavorite || favs || mixed ? (
           <div className="tabs" role="tablist" aria-label="Show">
-            <button type="button" role="tab" aria-selected={!onlyFavs} onClick={() => setOnlyFavs(false)}>All <span className="tab-count">{items.length}</span></button>
-            <button type="button" role="tab" aria-selected={onlyFavs} onClick={() => setOnlyFavs(true)}>Favorites <span className="tab-count">{favs}</span></button>
+            <button type="button" role="tab" aria-selected={view === "all"} onClick={() => setView("all")}>All <span className="tab-count">{items.length}</span></button>
+            {mixed && <button type="button" role="tab" aria-selected={view === "photos"} onClick={() => setView("photos")}>Photos <span className="tab-count">{photos.length}</span></button>}
+            {mixed && <button type="button" role="tab" aria-selected={view === "videos"} onClick={() => setView("videos")}>Videos <span className="tab-count">{videos.length}</span></button>}
+            {(canFavorite || favs > 0) && <button type="button" role="tab" aria-selected={onlyFavs} onClick={() => setView("favs")}>Favorites <span className="tab-count">{favs}</span></button>}
           </div>
         ) : <span />}
         <div className="row" style={{ gap: 10, alignItems: "center" }}>
           {zip && <span className="note" role="status">{zip}</span>}
           <button type="button" className="btn sm" disabled={!!zip && zip.startsWith("Preparing")} onClick={downloadAll}>
-            {onlyFavs ? "Download favorites" : "Download all"}
+            {label === "all" ? "Download all" : `Download ${label}`}
           </button>
         </div>
       </div>
 
       {canFavorite && !onlyFavs && <p className="note">Tap the heart on the ones you love most. Your team sees your favorites.</p>}
-      {onlyFavs && !favs && <p className="note">No favorites yet. Tap the heart on a photo to add it here.</p>}
+      {onlyFavs && !favs && <p className="note">No favorites yet. Tap the heart on a photo or video to add it here.</p>}
 
-      <ul className="gallery-grid">
-        {shown.map((i, k) => (
-          <li key={i.id}>
-            <button type="button" className="gallery-tile" onClick={() => setOpen(k)} aria-label={`Open ${i.name}`}
-              onPointerEnter={() => warm(i)} onPointerDown={() => warm(i)} onFocus={() => warm(i)}>
-              {i.thumb && !(isVideo(i) && i.thumb === i.url) ? (
-                <img src={i.thumb} alt="" loading="lazy" decoding="async" style={i.width && i.height ? { aspectRatio: `${i.width} / ${i.height}` } : undefined} />
-              ) : isVideo(i) ? (
-                <video src={`${i.url}#t=0.5`} preload="metadata" muted playsInline />
-              ) : <span className="gallery-file">{i.name}</span>}
-              {isVideo(i) && <span className="gallery-play" aria-hidden="true">▶</span>}
-            </button>
-            {(canFavorite || i.favorite) && (
-              <button type="button" className={`gallery-heart ${i.favorite ? "on" : ""}`} aria-pressed={i.favorite} aria-label={i.favorite ? "Remove from favorites" : "Add to favorites"}
-                disabled={!canFavorite} onClick={() => heart(i.id)}>{HEART(i.favorite)}</button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {view === "all" && mixed ? (
+        <>
+          <section className="gallery-group" aria-labelledby="gallery-photos">
+            <h2 id="gallery-photos" className="gallery-group-head">Photos <span className="note">{photos.length}</span></h2>
+            <ul className="gallery-grid">{photos.map((i, k) => tile(i, k))}</ul>
+          </section>
+          <section className="gallery-group" aria-labelledby="gallery-videos">
+            <h2 id="gallery-videos" className="gallery-group-head">Videos <span className="note">{videos.length}</span></h2>
+            <ul className="gallery-grid videos">{videos.map((i, k) => tile(i, photos.length + k))}</ul>
+          </section>
+        </>
+      ) : (
+        <ul className={`gallery-grid ${view === "videos" || (!photos.length && videos.length) ? "videos" : ""}`}>{shown.map((i, k) => tile(i, k))}</ul>
+      )}
 
       {open !== null && shown[open] && (
         <Viewer items={shown} at={open} setAt={setOpen} onHeart={canFavorite ? heart : null} />

@@ -2130,3 +2130,9 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .msg.me .bubble .autolink { color: inherit; }
 .tdet-links { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9em; }
 .tdet-links .autolink { color: var(--primary); }
+
+/* Client gallery: photos and videos in their own sections */
+.gallery-group { display: grid; gap: 12px; }
+.gallery-group + .gallery-group { margin-top: 28px; }
+.gallery-group-head { font-size: 1.15rem; margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.gallery-grid.videos { columns: 4 200px; }
