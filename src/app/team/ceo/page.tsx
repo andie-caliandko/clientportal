@@ -40,6 +40,7 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
         </div>
         <div className="row no-print" style={{ alignItems: "center" }}>
           {owner && <ExportDashboard title={`CEO dashboard ${monthLabel(month)}`} />}
+          {owner && <a className="btn sm line no-print" href={`/team/ceo/pl.xlsx?year=${month.slice(0, 4)}`} download title={`Your ${month.slice(0, 4)} profit and loss statement as an Excel file`}>Export P&amp;L (Excel)</a>}
           <MonthSwitch month={month} current={today.slice(0, 7)} href={(m) => (m ? `/team/ceo?month=${m}` : "/team/ceo")} />
         </div>
       </div>
