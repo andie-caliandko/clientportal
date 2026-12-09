@@ -137,7 +137,7 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
                       </table>
                     </div>
                   ) : <p className="note">No client revenue recorded yet this year.</p>}
-                  <p className="note">From your CEO dashboard and monthly close-outs. This month counts payments still expected.</p>
+                  <p className="note">What each client paid, from your CEO dashboard and imported revenue. This month also counts retainers still expected.</p>
                 </section>
               );
             })()}

@@ -31,8 +31,16 @@ async function dailyBetween(agencyId: string, from: string, to: string) {
  * Income for each month, from the CEO dashboard: every client on a monthly retainer by then
  * (paid, or still to pay), plus any other payment logged that month and revenue imported there.
  */
-async function portalIncomeFor(months: string[]) {
+/**
+ * Each month's client revenue. Finished months count only what was actually received (paid invoices
+ * and imported revenue); the current month and later also count retainers still expected, since that
+ * money is still coming in. Past months used to count unpaid retainers too, which double-counted
+ * payments recorded in an imported spreadsheet under a different name.
+ */
+async function portalIncomeFor(agencyId: string, months: string[]) {
   const supabase = await createClient();
+  const { data: agency } = await supabase.from("agencies").select("timezone").eq("id", agencyId).maybeSingle();
+  const current = new Intl.DateTimeFormat("en-CA", { timeZone: agency?.timezone ?? "America/New_York" }).format(new Date()).slice(0, 7);
   const [{ data: clients }, { data: billing }, { data: contracts }, { data: invoices }, { data: imported }] = await Promise.all([
     supabase.from("clients").select("id, name, start_date, archived_at").order("name"),
     supabase.from("client_billing").select("client_id, monthly_fee"),
@@ -55,7 +63,7 @@ async function portalIncomeFor(months: string[]) {
     for (const c of clients ?? []) {
       const f = fee.get(c.id) ?? 0;
       const inv = paid.find((i) => i.client_id === c.id);
-      const monthly = !isProject(c.id) && f > 0 && !c.archived_at && startedBy(startOf(c), month);
+      const monthly = month >= current && !isProject(c.id) && f > 0 && !c.archived_at && startedBy(startOf(c), month);
       if (inv) rows.push({ id: `c-${c.id}`, clientId: c.id, label: c.name, status: "paid", amount: Number(inv.amount ?? (isProject(c.id) ? 0 : f)) });
       else if (monthly) rows.push({ id: `c-${c.id}`, clientId: c.id, label: c.name, status: "projected", amount: f });
     }
@@ -92,7 +100,7 @@ export async function loadMonths(agencyId: string, from: string, to: string) {
   const [{ data: sheets }, daily, income] = await Promise.all([
     supabase.from("ceo_sheets").select("key, data").eq("agency_id", agencyId).lte("key", to).gte("key", "2000-01").order("key", { ascending: false }),
     dailyBetween(agencyId, `${from}-01`, `${to}-${lastDay(to)}`),
-    portalIncomeFor(list),
+    portalIncomeFor(agencyId, list),
   ]);
   const saved = (sheets ?? []).filter((s) => /^\d{4}-\d{2}$/.test(s.key));
   const byKey = new Map(saved.map((s) => [s.key, s.data as MonthData]));

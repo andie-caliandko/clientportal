@@ -82,7 +82,7 @@ export function profitLossCsv({ agency, year, months, inProgress }: { agency: st
   row("Reinvested in the business", reinvest);
   row("You Could Pay Yourself", profit.map((p, i) => p - taxes[i] - reinvest[i]));
   blank();
-  out.push([`From the monthly close-out in your portal.${inProgress ? " * The current month is still open, so its numbers can change." : ""} Client revenue includes payments still expected that month, the same as your CEO dashboard.`]);
+  out.push([`From the monthly close-out in your portal.${inProgress ? " * The current month is still open, so its numbers can change." : ""} Finished months show what was received; the current month also counts retainers still expected.`]);
 
   // A byte-order mark so Excel reads accents (like VANITÉ) correctly.
   return "﻿" + out.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
