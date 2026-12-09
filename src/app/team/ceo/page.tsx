@@ -39,8 +39,7 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
           {owner && <p className="note" style={{ marginTop: 6 }}>Numbers only. Change fees, payments and team pay in your <Link href={`/team/ceo/tracker?month=${month}`}>monthly close-out</Link>.</p>}
         </div>
         <div className="row no-print" style={{ alignItems: "center" }}>
-          {owner && <ExportDashboard title={`CEO dashboard ${monthLabel(month)}`} />}
-          {owner && <a className="btn sm line no-print" href={`/team/ceo/pl.xlsx?year=${month.slice(0, 4)}`} download title={`Your ${month.slice(0, 4)} profit and loss statement as an Excel file`}>Export P&amp;L (Excel)</a>}
+          {owner && <ExportDashboard title={`CEO dashboard ${monthLabel(month)}`} year={month.slice(0, 4)} />}
           <MonthSwitch month={month} current={today.slice(0, 7)} href={(m) => (m ? `/team/ceo?month=${m}` : "/team/ceo")} />
         </div>
       </div>
@@ -97,6 +96,48 @@ export default async function CeoDashboard({ searchParams }: { searchParams: Pro
                       {line("Calls from inbound", fmtNum(y.inboundCalls, 0))}
                     </dl></div>
                   </div>
+                </section>
+              );
+            })()}
+
+            {(() => {
+              // Every client billed this year (from the same revenue as your close-out), with their total.
+              const served = new Map<string, { name: string; total: number; months: Set<string> }>();
+              for (const mo of ytd) for (const r of mo.s.income) {
+                if (r.status === "added" || !r.amount) continue;
+                const key = r.clientId ?? r.label;
+                const row = served.get(key) ?? { name: r.label, total: 0, months: new Set<string>() };
+                row.total += r.amount; row.months.add(mo.month); row.name = r.label || row.name;
+                served.set(key, row);
+              }
+              const list = [...served.values()].sort((a, b) => b.total - a.total);
+              const sum = list.reduce((n, c) => n + c.total, 0);
+              const monthsSoFar = Number(thisMonth.slice(5));
+              return (
+                <section className="served" aria-labelledby="h-served">
+                  <div className="sec-head">
+                    <h3 id="h-served">Clients Served</h3>
+                    <span className="note">January to {monthLabel(thisMonth).split(" ")[0]} {year}</span>
+                  </div>
+                  <div className="served-stats">
+                    <div><b>{list.length}</b><span>client{list.length === 1 ? "" : "s"} served this year</span></div>
+                    <div><b>{money(sum)}</b><span>billed to them in {year}</span></div>
+                    <div><b>{list.length ? money(sum / list.length) : "—"}</b><span>average per client</span></div>
+                  </div>
+                  {list.length ? (
+                    <div className="tablewrap">
+                      <table className="served-table">
+                        <thead><tr><th scope="col">Client</th><th scope="col">Months billed</th><th scope="col">Total {year}</th></tr></thead>
+                        <tbody>
+                          {list.map((c) => (
+                            <tr key={c.name}><th scope="row">{c.name}</th><td className="kn">{c.months.size} of {monthsSoFar}</td><td className="kn">{money(c.total)}</td></tr>
+                          ))}
+                        </tbody>
+                        <tfoot><tr><th scope="row">Total</th><td className="kn">{list.length} client{list.length === 1 ? "" : "s"}</td><td className="kn">{money(sum)}</td></tr></tfoot>
+                      </table>
+                    </div>
+                  ) : <p className="note">No client revenue recorded yet this year.</p>}
+                  <p className="note">From your CEO dashboard and monthly close-outs. This month counts payments still expected.</p>
                 </section>
               );
             })()}

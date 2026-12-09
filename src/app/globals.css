@@ -2136,3 +2136,26 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .gallery-group + .gallery-group { margin-top: 28px; }
 .gallery-group-head { font-size: 1.15rem; margin: 0; display: flex; align-items: baseline; gap: 8px; }
 .gallery-grid.videos { columns: 4 200px; }
+
+/* One Export button that opens a choice (PDF or CSV) */
+.export-menu { position: relative; }
+.export-caret { font-size: .75em; margin-left: 2px; }
+.export-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 250px; display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift-hover); }
+.export-list > * { display: grid; gap: 2px; text-align: left; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+.export-list > *:hover, .export-list > *:focus-visible { background: var(--soft); outline: none; }
+.export-list b { font-size: .95rem; }
+.export-list span { font-size: .82rem; color: var(--ink-2); }
+
+/* CEO dashboard: clients served this year */
+.served { display: grid; gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.served .sec-head h3 { margin: 0; }
+.served-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.served-stats > div { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--soft); }
+.served-stats b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.served-stats span { font-size: .85rem; color: var(--ink-2); }
+.served-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.served-table th, .served-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.served-table td.kn, .served-table thead th:not(:first-child) { text-align: right; }
+.served-table thead th { font-size: .8rem; color: var(--ink-2); font-weight: 600; }
+.served-table tbody th { font-weight: 500; }
+.served-table tfoot th, .served-table tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--line); }

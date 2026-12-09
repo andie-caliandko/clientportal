@@ -42,6 +42,9 @@ async function portalIncomeFor(months: string[]) {
   ]);
   const fee = new Map((billing ?? []).map((b) => [b.client_id, Number(b.monthly_fee)]));
   const name = new Map((clients ?? []).map((c) => [c.id, c.name as string]));
+  // Same name ignoring case, accents and punctuation ("Vanite" matches "VANITÉ").
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const byName = new Map((clients ?? []).map((c) => [norm(c.name as string), c.id as string]));
   const isProject = (id: string) => (contracts ?? []).find((k) => k.client_id === id)?.kind === "project";
   const startOf = (c: { id: string; start_date: string | null }) =>
     (contracts ?? []).filter((k) => k.client_id === c.id).map((k) => k.start_date as string).sort()[0] ?? c.start_date ?? null;
@@ -59,7 +62,9 @@ async function portalIncomeFor(months: string[]) {
     // A paid invoice for a client no longer listed (say, archived) still counts.
     for (const i of paid) if (!rows.some((r) => r.clientId === i.client_id)) rows.push({ id: `c-${i.client_id}`, clientId: i.client_id, label: name.get(i.client_id) ?? "Client", status: "paid", amount: Number(i.amount ?? 0) });
     for (const r of (imported ?? []).filter((x) => String(x.paid_on).startsWith(month))) {
-      rows.push({ id: `r-${r.id}`, label: r.client_name || "Imported revenue", status: "paid", amount: Number(r.amount) });
+      // Imported revenue names the client in words; tie it to the client in the portal when the name matches.
+      const id = r.client_name ? byName.get(norm(r.client_name)) ?? null : null;
+      rows.push({ id: `r-${r.id}`, clientId: id, label: id ? name.get(id)! : r.client_name || "Imported revenue", status: "paid", amount: Number(r.amount) });
     }
     out.set(month, rows.filter((r) => r.amount));
   }
