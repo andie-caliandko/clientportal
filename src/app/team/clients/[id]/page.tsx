@@ -185,7 +185,7 @@ export default async function ClientDetail({
   // Where each card sits on Client details: onboarding first, the team last.
   const place = (n: number, wide = false, rows = 1): React.CSSProperties | undefined =>
     view === "details" ? { order: n, ...(wide ? { gridColumn: "1 / -1" } : {}), ...(rows > 1 ? { gridRow: `span ${rows}` } : {}) } : undefined;
-  // Order on the Portal tab: calendar and reports first, then calls and shoots, then briefs and files.
+  // Order on the Portal tab: content calendar and reports, calls and shoots, client events and files, then briefs across the bottom.
   const pplace = (n: number): React.CSSProperties | undefined => (view === "portal" ? { order: n } : undefined);
   const tabs = (
     <div className="tabs" role="tablist" aria-label="Client sections">
@@ -385,7 +385,7 @@ export default async function ClientDetail({
       {/* Two columns. On Portal, cards keep their own height; on Client details, side-by-side cards match. */}
       <div className={`cgrid pairs ${view === "details" ? "details-grid" : "portal-grid"}`}>
       {show("tasks") && (
-      <div className="panel" style={pplace(5)}>
+      <div className="panel" style={view === "portal" ? { order: 7, gridColumn: "1 / -1" } : undefined}>
         <div className="card-head">
           <div>
             <p className="eyebrow">Internal · the client never sees this</p>
@@ -692,9 +692,9 @@ export default async function ClientDetail({
         )}
 
         {show("calendars") && (
-        <div className="panel" id="events" style={pplace(4)}>
-          <div className="sec-head"><h2>Client calendar</h2></div>
-          <p className="note">What {client.name} has coming up. They add these from Calendar in their portal, and you get a notification when they add, move or remove one.</p>
+        <div className="panel" id="events" style={pplace(5)}>
+          <div className="sec-head"><h2>Client events</h2></div>
+          <p className="note">What {client.name} has coming up. They add these from Events in their portal, and you get a notification when they add, move or remove one.</p>
           <EventCalendar clientId={client.id} events={(eventRows ?? []) as ClientEvent[]} today={todayHere} canEdit={canEdit && !client.archived_at} who="their" />
         </div>
         )}

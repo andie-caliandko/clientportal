@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { notifyUser } from "@/lib/notifications";
+import { notifyTeam } from "@/lib/notifications";
 import { getViewer } from "@/lib/session";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { eventDay } from "@/lib/events";
@@ -25,10 +25,10 @@ const refresh = (clientId: string) => {
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`));
 const isTime = (s: string) => /^\d{2}:\d{2}$/.test(s);
 
-/** Tell the account manager when the client adds, moves or removes something. */
+/** Tell the team (admins and everyone on the account) when the client adds, moves or removes something. */
 async function tellTeam(v: NonNullable<Awaited<ReturnType<typeof editorFor>>>, clientId: string, what: string) {
-  if (v.kind !== "client" || !v.client.account_manager_id) return;
-  await notifyUser(v.agency.id, clientId, v.client.account_manager_id, { kind: "task", title: `${v.client.name} ${what}`, body: null, link: `/team/clients/${clientId}#events` });
+  if (v.kind !== "client") return;
+  await notifyTeam(clientId, { kind: "task", title: `${v.client.name} ${what}`, body: null, link: `/team/clients/${clientId}#events` });
 }
 
 /** Add or update an event. */
