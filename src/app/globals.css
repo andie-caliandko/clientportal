@@ -2159,3 +2159,37 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .served-table thead th { font-size: .8rem; color: var(--ink-2); font-weight: 600; }
 .served-table tbody th { font-weight: 500; }
 .served-table tfoot th, .served-table tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--line); }
+
+/* Client event calendar (portal Calendar tab and the team's client page) */
+.evcal { display: grid; gap: 12px; min-width: 0; }
+.evcal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.evcal-month { font-family: var(--serif); font-weight: 400; font-size: 1.5rem; margin: 0 4px; }
+.evcal-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.evcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 560px; }
+.evcal-wd { padding: 7px 8px; font-family: var(--label); text-transform: uppercase; letter-spacing: .1em; font-size: .62rem; color: var(--ink-2); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.evcal-day { min-height: 92px; padding: 5px; display: flex; flex-direction: column; gap: 3px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); min-width: 0; transition: background-color .12s; }
+.evcal-day:nth-child(7n + 8) { border-left: 0; }
+.evcal-day.can-add { cursor: cell; }
+.evcal-day.can-add:hover { background: color-mix(in srgb, var(--soft) 30%, transparent); }
+.evcal-day.other { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.evcal-day.other .evcal-num { opacity: .5; }
+.evcal-day.today { background: color-mix(in srgb, var(--hi) 18%, transparent); }
+.evcal-day.over { background: color-mix(in srgb, var(--soft) 60%, transparent); box-shadow: inset 0 0 0 2px var(--primary); }
+.evcal-num { align-self: flex-start; font-weight: 600; font-size: .8rem; padding: 1px 6px; border-radius: 999px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.evcal-day.today .evcal-num { background: var(--primary); color: var(--bg); }
+.evcal-ev { font: inherit; font-size: .72rem; text-align: left; display: flex; gap: 4px; align-items: baseline; width: 100%; min-width: 0; padding: 3px 6px; border: 0; border-left: 3px solid var(--accent); border-radius: 6px; background: var(--accent-soft); color: var(--ink); cursor: pointer; }
+.evcal-ev[draggable="true"] { cursor: grab; }
+.evcal-ev[draggable="true"]:active { cursor: grabbing; }
+.evcal-ev[aria-disabled] { cursor: default; }
+.evcal-ev:hover { filter: brightness(.97); }
+.evcal-ev:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.evcal-ev.dragging { opacity: .45; }
+.evcal-ev b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.evcal-time { flex: none; font-variant-numeric: tabular-nums; opacity: .8; }
+.evcal-up { display: grid; gap: 8px; }
+.evcal-up h3 { font-family: var(--label); text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; color: var(--ink-2); margin: 0; }
+.evcal-up ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.evcal-up li { display: grid; grid-template-columns: 10.5em 1fr; gap: 10px; align-items: baseline; }
+.evcal-when { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: .85rem; }
+@media (max-width: 520px) { .evcal-up li { grid-template-columns: 1fr; gap: 0; } }
+@media (prefers-reduced-motion: reduce) { .evcal-day { transition: none; } }

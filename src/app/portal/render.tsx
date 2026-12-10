@@ -1,6 +1,6 @@
 import {
   AnalyticsSection, FilesSection, HomeSection, LoginsSection, MeetingsSection,
-  MessagesSection, ShootsSection, StrategySection, type PortalCtx, type Section,
+  CalendarSection, MessagesSection, ShootsSection, StrategySection, type PortalCtx, type Section,
 } from "./sections";
 
 const PAGES: Record<Section, (ctx: PortalCtx) => Promise<React.ReactNode>> = {
@@ -13,6 +13,7 @@ const PAGES: Record<Section, (ctx: PortalCtx) => Promise<React.ReactNode>> = {
   strategy: StrategySection,
   analytics: AnalyticsSection,
   meetings: MeetingsSection,
+  calendar: CalendarSection,
   logins: LoginsSection,
   shoots: ShootsSection,
 };

@@ -24,6 +24,8 @@ import { galleryCovers, loadGallery } from "@/lib/gallery.server";
 import { galleryCount } from "@/lib/gallery";
 import { shootDates, timeLabel } from "@/lib/shoots";
 import { formTitle, inOrder } from "@/lib/questionnaires";
+import { EventCalendar } from "@/app/events/EventCalendar";
+import type { ClientEvent } from "@/lib/events";
 
 /** Everything a portal page needs to know about who's looking. */
 export type PortalCtx = {
@@ -39,7 +41,7 @@ export type PortalCtx = {
   params: { doc?: string; done?: string; gallery?: string };
 };
 
-export const SECTIONS = ["home", "tasks", "messages", "activity", "files", "strategy", "analytics", "meetings", "logins", "shoots"] as const;
+export const SECTIONS = ["home", "tasks", "messages", "activity", "files", "strategy", "analytics", "meetings", "calendar", "logins", "shoots"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 const DONE_MESSAGES: Record<string, string> = {
@@ -735,6 +737,22 @@ async function GallerySection(ctx: PortalCtx, shootId: string) {
         canFavorite={!ctx.preview}
         zipName={`${ctx.client.name} ${shoot.shoot_date}`}
       />
+    </>
+  );
+}
+
+/** Things coming up for the client (launches, trips, events) so the team can plan around them. */
+export async function CalendarSection(ctx: PortalCtx) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("client_events").select("id, title, event_date, event_time, note").eq("client_id", ctx.client.id).order("event_date");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: ctx.agency.timezone }).format(new Date());
+  const short = ctx.agency.brand.shortName ?? ctx.agency.name;
+  return (
+    <>
+      <PageHead title="Calendar" sub={`Add anything coming up that ${short} should know about. If plans change, drag the event to its new day.`} />
+      <section className="card">
+        <EventCalendar clientId={ctx.client.id} events={(data ?? []) as ClientEvent[]} today={today} canEdit={!ctx.preview} who="your" />
+      </section>
     </>
   );
 }

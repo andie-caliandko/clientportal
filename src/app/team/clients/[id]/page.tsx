@@ -10,6 +10,8 @@ import { isSocial } from "@/lib/services";
 import { ServiceTag } from "../../ServicesPicker";
 import { LoginEditor, RemoveLogin, RequestLogins, RevealPassword } from "@/app/logins/LoginForms";
 import { loadLogins } from "@/app/logins/data";
+import { EventCalendar } from "@/app/events/EventCalendar";
+import type { ClientEvent } from "@/lib/events";
 import { BriefForm } from "../BriefForm";
 import { connectedMembers } from "@/lib/google";
 import { inviteReplies, type CallRequest } from "@/lib/calls";
@@ -119,6 +121,9 @@ export default async function ClientDetail({
   // Shared account logins (no passwords) and who last revealed each one.
   const canReveal = isAdmin || client.account_manager_id === userId;
   const logins = await loadLogins(client.id);
+  // What the client put on their portal calendar.
+  const { data: eventRows } = await supabase.from("client_events").select("id, title, event_date, event_time, note").eq("client_id", client.id).order("event_date");
+  const todayHere = new Intl.DateTimeFormat("en-CA", { timeZone: agency.timezone }).format(new Date());
   const { data: revealRows } = logins.length
     ? await createAdminClient().from("client_login_reveals").select("login_id, user_id, revealed_at").eq("client_id", client.id).order("revealed_at", { ascending: false }).limit(200)
     : { data: [] as { login_id: string; user_id: string; revealed_at: string }[] };
@@ -683,6 +688,14 @@ export default async function ClientDetail({
             ? <ShootList shoots={shoots.slice(0, 1)} canEdit={canEdit} showClient={false} timeZone={tz} team={members} />
             : <p className="note">No shoots scheduled. Scheduled shoots show in {client.name}&apos;s portal, and planning tasks start 45 days before.</p>}
           {shoots.length > 1 && <Link className="note" href="/team/shoots">See all {shoots.length} scheduled shoots</Link>}
+        </div>
+        )}
+
+        {show("calendars") && (
+        <div className="panel" id="events" style={pplace(4)}>
+          <div className="sec-head"><h2>Client calendar</h2></div>
+          <p className="note">What {client.name} has coming up. They add these from Calendar in their portal, and you get a notification when they add, move or remove one.</p>
+          <EventCalendar clientId={client.id} events={(eventRows ?? []) as ClientEvent[]} today={todayHere} canEdit={canEdit && !client.archived_at} who="their" />
         </div>
         )}
 
