@@ -46,7 +46,10 @@ export default async function PayPage() {
       <CommissionSetup assignments={(assignRows?.data ?? []) as Assignment[]} people={people} today={today}
         clients={((clientRows ?? []) as { id: string; name: string; start_date: string | null }[]).map((c) => ({ id: c.id, name: c.name, signed: firstContract.get(c.id) ?? c.start_date }))} />
     ) }] : []),
-    { id: "rates", label: "Pay rates", content: (
+    { id: "rates", label: "Pay rates & rules", content: (
+      <div style={{ display: "grid", gap: 26 }}>
+      <div style={{ display: "grid", gap: 10 }}>
+      <h3 className="pay-h3">Pay rates</h3>
       <EditTable part="rates" canEdit={owner} addLabel="Add a rate" rows={s.rates}
         blank={{ category: "", when: "", who: "", pay: "", how: "", paidWhen: "", note: "" }}
         cols={[
@@ -58,10 +61,13 @@ export default async function PayPage() {
           { key: "paidWhen", label: "When it's paid", kind: "long" },
           { key: "note", label: "Source", kind: "long" },
         ]} />
-    ) },
-    { id: "rules", label: "Commission rules", content: (
+      </div>
+      <div style={{ display: "grid", gap: 10 }}>
+      <h3 className="pay-h3">Commission rules</h3>
       <EditTable part="rules" canEdit={owner} addLabel="Add a rule" rows={s.rules} blank={{ rule: "", detail: "" }}
         cols={[{ key: "rule", label: "Rule", width: "14em" }, { key: "detail", label: "How it works", kind: "long" }]} />
+      </div>
+      </div>
     ) },
     { id: "calc", label: "Calculator", content: (
       <div style={{ display: "grid", gap: 22 }}>
