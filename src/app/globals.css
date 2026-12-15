@@ -2050,8 +2050,11 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .qb-qty button { width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--head); cursor: pointer; line-height: 1; padding: 0; }
 .qb-qty button:disabled { opacity: .4; cursor: default; }
 .qb-qty b { font-weight: 600; color: var(--head); }
-/* Cards size to their own content, so opening one card's list doesn't stretch its neighbours. */
-.qb-cards { align-items: start; }
+/* Every card in a section is the same size: three equal columns, and cards in a row share its height. */
+.qb-cards { align-items: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.qb-menu { container-type: inline-size; }
+@container (max-width: 620px) { .qb-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 380px) { .qb-cards { grid-template-columns: 1fr; } }
 .qb-card { align-content: start; }
 .qb-card-hours { display: inline-flex; align-items: center; gap: 8px; margin: 0 12px 8px 40px; font-size: .82rem; color: var(--ink-2); }
 .qb-card-hours button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--head); cursor: pointer; padding: 0; line-height: 1; font-size: .95rem; }
@@ -2233,7 +2236,6 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 @media (max-width: 620px) { .pay-reminders li { grid-template-columns: minmax(0, 1fr) auto; } .pay-reminders li > span:last-child { grid-column: 1 / -1; } }
 
 /* Quote builder: a section that belongs to the one above it (content shoots under social packages) */
-.qb-group.qb-sub { margin-left: 18px; padding-left: 18px; border-left: 2px solid var(--line); }
-.qb-group.qb-sub > h2 { font-size: 1.1rem; }
+/* Cards stay full width so they line up with the package cards; only the heading is indented. */
+.qb-group.qb-sub > h2 { font-size: 1.1rem; margin-left: 4px; padding-left: 12px; border-left: 2px solid var(--line); }
 .qb-group h2 { flex-wrap: wrap; row-gap: 2px; }
-@media (max-width: 620px) { .qb-group.qb-sub { margin-left: 6px; padding-left: 12px; } }
