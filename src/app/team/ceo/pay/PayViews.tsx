@@ -477,7 +477,6 @@ const RATE_COLS: Col[] = [
   { key: "pay", label: "Pay", width: "7em" },
   { key: "how", label: "How it's figured", kind: "long" },
   { key: "paidWhen", label: "When it's paid", kind: "long" },
-  { key: "note", label: "Source", kind: "long" },
 ];
 
 export function GroupedRates({ rates, canEdit }: { rates: Record<string, unknown>[]; canEdit: boolean }) {
@@ -488,7 +487,7 @@ export function GroupedRates({ rates, canEdit }: { rates: Record<string, unknown
         <div key={s.id} style={{ display: "grid", gap: 10 }}>
           <h3 className="pay-h3">{s.title}</h3>
           <EditTable part="rates" canEdit={canEdit} addLabel="Add a rate" rows={rates.filter((r) => sectionOf(r) === s.id)}
-            blank={{ category: s.blank, when: "", who: "", pay: "", how: "", paidWhen: "", note: "" }} cols={RATE_COLS}
+            blank={{ category: s.blank, when: "", who: "", pay: "", how: "", paidWhen: "" }} cols={RATE_COLS}
             wrapKey={(edited) => ({
               part: "rates",
               // Keep the sections in order: this one's edits in place of its old rows.
