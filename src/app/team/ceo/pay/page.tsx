@@ -50,21 +50,21 @@ export default async function PayPage() {
       <div style={{ display: "grid", gap: 26 }}>
       <div style={{ display: "grid", gap: 10 }}>
       <h2 className="pay-h2">Pay rates</h2>
-      <GroupedRates rates={s.rates} canEdit={owner} />
+      <GroupedRates rates={s.rates} canEdit={false} />
       </div>
       <div style={{ display: "grid", gap: 10 }}>
       <h2 className="pay-h2">Commission rules</h2>
-      <EditTable part="rules" canEdit={owner} addLabel="Add a rule" rows={s.rules} blank={{ rule: "", detail: "" }}
+      <EditTable part="rules" canEdit={false} addLabel="Add a rule" rows={s.rules} blank={{ rule: "", detail: "" }}
         cols={[{ key: "rule", label: "Rule", width: "14em" }, { key: "detail", label: "How it works", kind: "long" }]} />
       </div>
       </div>
     ) },
     { id: "calc", label: "Calculator", content: (
       <div style={{ display: "grid", gap: 22 }}>
-        <CommissionCalculator calc={s.calculator} canEdit={owner} />
+        <CommissionCalculator calc={s.calculator} canEdit={false} />
         <div style={{ display: "grid", gap: 10 }}>
           <h3 className="pay-h3">Team referral bonus by package</h3>
-          <ReferralTiers calc={s.calculator} canEdit={owner} />
+          <ReferralTiers calc={s.calculator} canEdit={false} />
         </div>
       </div>
     ) },

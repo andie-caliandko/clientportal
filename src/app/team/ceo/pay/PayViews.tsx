@@ -120,13 +120,13 @@ export function CommissionCalculator({ calc, canEdit }: { calc: Calculator; canE
         <div className="field"><label htmlFor="pc-ret">Monthly retainer</label>
           <input className="input pay-input-hi" id="pc-ret" inputMode="decimal" value={retainer} onChange={(e) => setRetainer(e.target.value)} /></div>
         <div className="row top">
-          <div className="field"><label htmlFor="pc-set">Setter rate (%)</label><input className="input" id="pc-set" inputMode="decimal" value={nums.setter} disabled={!canEdit} onChange={(e) => setNums({ ...nums, setter: e.target.value })} /></div>
-          <div className="field"><label htmlFor="pc-clo">Closer rate (%)</label><input className="input" id="pc-clo" inputMode="decimal" value={nums.closer} disabled={!canEdit} onChange={(e) => setNums({ ...nums, closer: e.target.value })} /></div>
+          <div className="field"><label htmlFor="pc-set">Setter rate (%)</label><input className="input" id="pc-set" inputMode="decimal" value={nums.setter} onChange={(e) => setNums({ ...nums, setter: e.target.value })} /></div>
+          <div className="field"><label htmlFor="pc-clo">Closer rate (%)</label><input className="input" id="pc-clo" inputMode="decimal" value={nums.closer} onChange={(e) => setNums({ ...nums, closer: e.target.value })} /></div>
         </div>
-        <div className="field" style={{ maxWidth: 260 }}><label htmlFor="pc-rb">Retention bonus at month 7</label><input className="input" id="pc-rb" inputMode="decimal" value={nums.retention} disabled={!canEdit} onChange={(e) => setNums({ ...nums, retention: e.target.value })} /></div>
+        <div className="field" style={{ maxWidth: 260 }}><label htmlFor="pc-rb">Retention bonus at month 7</label><input className="input" id="pc-rb" inputMode="decimal" value={nums.retention} onChange={(e) => setNums({ ...nums, retention: e.target.value })} /></div>
         <div className="row top">
-          <div className="field"><label htmlFor="pc-ren">Renewal rate (%)</label><input className="input" id="pc-ren" inputMode="decimal" value={nums.renewal} disabled={!canEdit} onChange={(e) => setNums({ ...nums, renewal: e.target.value })} /></div>
-          <div className="field"><label htmlFor="pc-up">Upsell rate (%)</label><input className="input" id="pc-up" inputMode="decimal" value={nums.upsell} disabled={!canEdit} onChange={(e) => setNums({ ...nums, upsell: e.target.value })} /></div>
+          <div className="field"><label htmlFor="pc-ren">Renewal rate (%)</label><input className="input" id="pc-ren" inputMode="decimal" value={nums.renewal} onChange={(e) => setNums({ ...nums, renewal: e.target.value })} /></div>
+          <div className="field"><label htmlFor="pc-up">Upsell rate (%)</label><input className="input" id="pc-up" inputMode="decimal" value={nums.upsell} onChange={(e) => setNums({ ...nums, upsell: e.target.value })} /></div>
         </div>
         <div className="field" style={{ maxWidth: 260 }}><label htmlFor="pc-add">An upsell that adds (per month)</label><input className="input" id="pc-add" inputMode="decimal" value={added} onChange={(e) => setAdded(e.target.value)} /></div>
         {canEdit && (
