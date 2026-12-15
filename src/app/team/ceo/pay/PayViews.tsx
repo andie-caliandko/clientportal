@@ -368,3 +368,12 @@ export function PaySharing({ people, shared, managers }: { people: Person[]; sha
     </form>
   );
 }
+
+/** Team referral bonus by package size (saved with the calculator's numbers). */
+export function ReferralTiers({ calc, canEdit }: { calc: Calculator; canEdit: boolean }) {
+  return (
+    <EditTable part="tiers" canEdit={canEdit} addLabel="Add a tier" rows={calc.tiers} blank={{ min: 0, bonus: 0 }}
+      cols={[{ key: "min", label: "Monthly package from", kind: "money" }, { key: "bonus", label: "Bonus", kind: "money" }]}
+      wrapKey={(tiers) => ({ part: "calculator", value: { ...calc, tiers } })} />
+  );
+}

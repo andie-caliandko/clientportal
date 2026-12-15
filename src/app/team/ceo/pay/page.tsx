@@ -4,7 +4,7 @@ import { cleanSettings, type Payout } from "@/lib/pay";
 import { requireTeam } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/server";
 import { CeoTabs } from "../CeoTabs";
-import { CommissionCalculator, EditTable, PaySharing, PayoutLog, ShootPackages } from "./PayViews";
+import { CommissionCalculator, EditTable, PaySharing, PayoutLog, ReferralTiers, ShootPackages } from "./PayViews";
 import { fmtMoney } from "@/lib/ceoTracker";
 
 export const dynamic = "force-dynamic";
@@ -55,9 +55,7 @@ export default async function PayPage() {
         <CommissionCalculator calc={s.calculator} canEdit={owner} />
         <div style={{ display: "grid", gap: 10 }}>
           <h3 className="pay-h3">Team referral bonus by package</h3>
-          <EditTable part="tiers" canEdit={owner} addLabel="Add a tier" rows={s.calculator.tiers} blank={{ min: 0, bonus: 0 }}
-            cols={[{ key: "min", label: "Monthly package from", kind: "money" }, { key: "bonus", label: "Bonus", kind: "money" }]}
-            wrapKey={(tiers) => ({ part: "calculator", value: { ...s.calculator, tiers } })} />
+          <ReferralTiers calc={s.calculator} canEdit={owner} />
         </div>
       </div>
     ) },
