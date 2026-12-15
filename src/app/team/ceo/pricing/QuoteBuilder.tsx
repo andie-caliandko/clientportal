@@ -137,8 +137,8 @@ export function QuoteBuilder({ catalog, clients, initial, settings, fromSaved = 
           </span>
         </div>
         {byGroup.map((g) => (
-          <section key={g.id} className="qb-group" aria-labelledby={`qb-${g.id}`}>
-            <h2 id={`qb-${g.id}`}>{g.label}<span className="note">{g.pick === "one" ? (g.items.some((o) => o.unit === "hour") ? "Pick one, then add extra hours" : "Pick one") : g.items.every((o) => o.unit === "hour") ? "Add hours" : "Add any"}</span></h2>
+          <section key={g.id} className={`qb-group${"under" in g ? " qb-sub" : ""}`} aria-labelledby={`qb-${g.id}`}>
+            <h2 id={`qb-${g.id}`}>{g.label}<span className="note">{"hint" in g ? g.hint : g.pick === "one" ? (g.items.some((o) => o.unit === "hour") ? "Pick one, then add extra hours" : "Pick one") : g.items.every((o) => o.unit === "hour") ? "Add hours" : "Add any"}</span></h2>
             {g.items.length ? (
               <div className="qb-cards">
                 {g.items.map((o) => {

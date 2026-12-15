@@ -2231,3 +2231,9 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .pay-reminders li > span:first-child { display: grid; gap: 2px; }
 .pay-rem-amt { font-variant-numeric: tabular-nums; }
 @media (max-width: 620px) { .pay-reminders li { grid-template-columns: minmax(0, 1fr) auto; } .pay-reminders li > span:last-child { grid-column: 1 / -1; } }
+
+/* Quote builder: a section that belongs to the one above it (content shoots under social packages) */
+.qb-group.qb-sub { margin-left: 18px; padding-left: 18px; border-left: 2px solid var(--line); }
+.qb-group.qb-sub > h2 { font-size: 1.1rem; }
+.qb-group h2 { flex-wrap: wrap; row-gap: 2px; }
+@media (max-width: 620px) { .qb-group.qb-sub { margin-left: 6px; padding-left: 12px; } }

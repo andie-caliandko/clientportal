@@ -33,10 +33,10 @@ export type Offer = {
 
 /** The quote builder's menu sections. "one": pick one (or none); "many": add any. */
 export const GROUPS = [
-  { id: "package", label: "Package", pick: "one" },
-  { id: "posting", label: "Posting Frequency", pick: "one" },
-  { id: "shoots", label: "Content Shoots", pick: "one" },
-  { id: "photo", label: "Photography", pick: "many" },
+  { id: "package", label: "Social Packages", pick: "one" },
+  { id: "posting", label: "Posting Frequency", pick: "one", under: "package" },
+  { id: "shoots", label: "Content Shoots", pick: "one", under: "package", hint: "Monthly, added to the social package. Pick one, then add extra hours" },
+  { id: "photo", label: "Photography Sessions", pick: "many", hint: "One-time shoots, not part of a social package. Add hours" },
   { id: "email", label: "Email Marketing", pick: "one" },
   { id: "addons", label: "Add-Ons", pick: "many" },
   { id: "projects", label: "One-Time Projects", pick: "many" },
