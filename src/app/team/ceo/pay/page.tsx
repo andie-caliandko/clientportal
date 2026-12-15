@@ -5,7 +5,7 @@ import { payReminders } from "@/lib/pay.server";
 import { requireTeam } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/server";
 import { CeoTabs } from "../CeoTabs";
-import { CommissionCalculator, CommissionSetup, EditTable, GroupedRates, PaySharing, PayoutLog, ReferralTiers } from "./PayViews";
+import { CommissionCalculator, CommissionSetup, EditTable, GroupedRates, PaySharing, PayoutLog } from "./PayViews";
 import { fmtMoney } from "@/lib/ceoTracker";
 
 export const dynamic = "force-dynamic";
@@ -59,15 +59,7 @@ export default async function PayPage() {
       </div>
       </div>
     ) },
-    { id: "calc", label: "Calculator", content: (
-      <div style={{ display: "grid", gap: 22 }}>
-        <CommissionCalculator calc={s.calculator} canEdit={false} />
-        <div style={{ display: "grid", gap: 10 }}>
-          <h3 className="pay-h3">Team referral bonus by package</h3>
-          <ReferralTiers calc={s.calculator} canEdit={false} />
-        </div>
-      </div>
-    ) },
+    { id: "calc", label: "Calculator", content: <CommissionCalculator calc={s.calculator} canEdit={false} /> },
     ...(owner ? [
       { id: "share", label: "Who can see this", content: <PaySharing people={people.filter((p) => p.user_id !== userId)} shared={agency.pay_shared_with ?? []} managers={agency.pay_managers ?? []} /> },
     ] : []),
