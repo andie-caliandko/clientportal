@@ -465,7 +465,7 @@ const RATE_COLS: Col[] = [
   { key: "category", label: "Category", width: "11em" },
   { key: "when", label: "When it happens", kind: "long" },
   { key: "who", label: "Who earns it", width: "12em" },
-  { key: "pay", label: "Pay", width: "7em" },
+  { key: "pay", label: "Pay", width: "8.5em" },
   { key: "how", label: "How it's figured", kind: "long" },
   { key: "paidWhen", label: "When it's paid", kind: "long" },
 ];

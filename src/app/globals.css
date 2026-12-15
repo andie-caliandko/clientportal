@@ -2243,4 +2243,5 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .pay-h2 { font-size: 1.4rem; margin: 0; }
 /* The three pay-rate sections share column widths so they line up */
 .pay-rates .pay-table { table-layout: fixed; min-width: 1100px; }
-.pay-rates .pay-table td, .pay-rates .pay-table th { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.pay-rates .pay-table td, .pay-rates .pay-table th { white-space: normal; overflow-wrap: break-word; vertical-align: top; }
+.pay-rates .pay-table td:nth-child(4) { white-space: nowrap; }
