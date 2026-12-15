@@ -4,8 +4,8 @@ import { useActionState, useEffect, useMemo, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 import { Modal } from "@/app/Modal";
 import { fmtMoney } from "@/lib/ceoTracker";
-import { packageMath, PAYOUT_KINDS, referralBonus, type Calculator, type Payout, type Shoot } from "@/lib/pay";
-import { deletePayout, savePaySettings, savePaySharing, savePayout, setPayoutPaid } from "./actions";
+import { packageMath, PAYOUT_KINDS, referralBonus, ROLE_LABEL, type Assignment, type Calculator, type CommissionRole, type PayReminder, type Payout, type Shoot } from "@/lib/pay";
+import { deleteCommission, deletePayout, dismissReminder, saveCommission, savePaySettings, savePaySharing, savePayout, setPayoutPaid } from "./actions";
 
 type Person = { user_id: string; display_name: string };
 type ClientOpt = { id: string; name: string };
@@ -101,7 +101,7 @@ export function EditTable({ part, rows: initial, cols, canEdit, addLabel, blank,
 export function CommissionCalculator({ calc, canEdit }: { calc: Calculator; canEdit: boolean }) {
   const router = useRouter();
   const [retainer, setRetainer] = useState("2500");
-  const [nums, setNums] = useState({ setter: String(calc.setterRate * 100), closer: String(calc.closerRate * 100), show: String(calc.showBonus), retention: String(calc.retentionBonus) });
+  const [nums, setNums] = useState({ setter: String(calc.setterRate * 100), closer: String(calc.closerRate * 100), retention: String(calc.retentionBonus) });
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const r = Number(retainer.replace(/[$,\s]/g, "")) || 0;
@@ -120,14 +120,11 @@ export function CommissionCalculator({ calc, canEdit }: { calc: Calculator; canE
           <div className="field"><label htmlFor="pc-set">Setter rate (%)</label><input className="input" id="pc-set" inputMode="decimal" value={nums.setter} disabled={!canEdit} onChange={(e) => setNums({ ...nums, setter: e.target.value })} /></div>
           <div className="field"><label htmlFor="pc-clo">Closer rate (%)</label><input className="input" id="pc-clo" inputMode="decimal" value={nums.closer} disabled={!canEdit} onChange={(e) => setNums({ ...nums, closer: e.target.value })} /></div>
         </div>
-        <div className="row top">
-          <div className="field"><label htmlFor="pc-show">Show bonus per held call</label><input className="input" id="pc-show" inputMode="decimal" value={nums.show} disabled={!canEdit} onChange={(e) => setNums({ ...nums, show: e.target.value })} /></div>
-          <div className="field"><label htmlFor="pc-rb">Retention bonus at month 7</label><input className="input" id="pc-rb" inputMode="decimal" value={nums.retention} disabled={!canEdit} onChange={(e) => setNums({ ...nums, retention: e.target.value })} /></div>
-        </div>
+        <div className="field" style={{ maxWidth: 260 }}><label htmlFor="pc-rb">Retention bonus at month 7</label><input className="input" id="pc-rb" inputMode="decimal" value={nums.retention} disabled={!canEdit} onChange={(e) => setNums({ ...nums, retention: e.target.value })} /></div>
         {canEdit && (
           <div className="row" style={{ alignItems: "center", gap: 10 }}>
             <button type="button" className="btn sm line" disabled={pending} onClick={() => start(async () => {
-              const res = await savePaySettings("calculator", { ...calc, setterRate: setter, closerRate: closer, showBonus: Number(nums.show) || 0, retentionBonus: retention });
+              const res = await savePaySettings("calculator", { ...calc, setterRate: setter, closerRate: closer, retentionBonus: retention });
               setSaved(res.error ?? "Saved as your rates.");
               router.refresh();
             })}>{pending ? "Saving…" : "Save these rates"}</button>
@@ -140,7 +137,6 @@ export function CommissionCalculator({ calc, canEdit }: { calc: Calculator; canE
         {line("They book it, you close", r * setter, pct(setter))}
         {line("Your lead, they close", r * closer, pct(closer))}
         {line("They book it and close", r * (setter + closer), pct(setter + closer))}
-        {line("Plus show bonus, if you use it", Number(nums.show) || 0)}
         <h3>If a team member referred them instead</h3>
         {line("Referral bonus for this package", referral)}
         {line("Retention bonus at month 7", retention)}
@@ -199,13 +195,16 @@ export function ShootPackages({ shoot }: { shoot: Shoot }) {
 // Payout log.
 // ---------------------------------------------------------------------------
 
-export function PayoutLog({ payouts, people, clients, me, manager, today }: {
+export function PayoutLog({ payouts, people, clients, me, manager, today, reminders = [] }: {
   payouts: Payout[]; people: Person[]; clients: ClientOpt[]; me: string; manager: boolean; today: string;
+  /** Payments due from the commissions set up (owner only). */
+  reminders?: PayReminder[];
 }) {
   const router = useRouter();
   const [who, setWho] = useState("all");
   const [status, setStatus] = useState<"all" | "owed" | "paid">("all");
   const [editing, setEditing] = useState<Payout | "new" | null>(null);
+  const [fromReminder, setFromReminder] = useState<PayReminder | null>(null);
   const [pending, start] = useTransition();
   const shown = payouts.filter((p) => (who === "all" || p.member_id === who) && (status === "all" || (status === "owed" ? !p.paid : p.paid)));
   const owedBy = useMemo(() => {
@@ -221,6 +220,26 @@ export function PayoutLog({ payouts, people, clients, me, manager, today }: {
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
+      {manager && reminders.length > 0 && (
+        <div className="pay-reminders">
+          <h3>Reminders: time to pay <span className="tab-count">{reminders.length}</span></h3>
+          <ul>
+            {reminders.map((r) => (
+              <li key={r.key}>
+                <span>
+                  <b>{r.memberName.split(" ")[0]}</b> · {r.label} · {r.clientName}
+                  <span className="note">{r.note}. Due since {day(r.due)}.</span>
+                </span>
+                <b className="pay-rem-amt">{fmtMoney(r.amount)}</b>
+                <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                  <button type="button" className="btn sm" onClick={() => setFromReminder(r)}>Log payout</button>
+                  <button type="button" className="linkbtn note" disabled={pending} onClick={() => start(async () => { await dismissReminder(r.key); router.refresh(); })}>Dismiss</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="pay-tiles">
         <div className="pay-tile"><span className="note">Owed, not yet paid</span><b>{fmtMoney(owedTotal)}</b>
           {manager && owedBy.length > 0 && <span className="note">{owedBy.map((x) => `${x.name.split(" ")[0]} ${fmtMoney(x.owed)}`).join(" · ")}</span>}</div>
@@ -272,17 +291,23 @@ export function PayoutLog({ payouts, people, clients, me, manager, today }: {
       </div>
       {!manager && <p className="note">Log what you&apos;re owed after the last day of the month. You can change or remove a payout until it&apos;s marked paid.</p>}
       {editing && <PayoutEditor payout={editing === "new" ? undefined : editing} people={people} clients={clients} me={me} manager={manager} today={today} onClose={() => setEditing(null)} />}
+      {fromReminder && <PayoutEditor fromReminder={fromReminder} people={people} clients={clients} me={me} manager={manager} today={today} onClose={() => setFromReminder(null)} />}
     </div>
   );
 }
 
-function PayoutEditor({ payout, people, clients, me, manager, today, onClose }: {
-  payout?: Payout; people: Person[]; clients: ClientOpt[]; me: string; manager: boolean; today: string; onClose: () => void;
+function PayoutEditor({ payout, fromReminder, people, clients, me, manager, today, onClose }: {
+  payout?: Payout; fromReminder?: PayReminder; people: Person[]; clients: ClientOpt[]; me: string; manager: boolean; today: string; onClose: () => void;
 }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(savePayout, {});
-  const [paid, setPaid] = useState(payout?.paid ?? false);
-  const [client, setClient] = useState(payout?.client_id ?? (payout?.client_name ? "__other" : ""));
+  // Editing a payout, or a new one filled in from a reminder.
+  const d: Omit<Payout, "id"> | undefined = payout ?? (fromReminder ? {
+    day: today, member_id: fromReminder.memberId, member_name: fromReminder.memberName, kind: fromReminder.kind, client_id: fromReminder.clientId,
+    client_name: fromReminder.clientName, amount: fromReminder.amount, paid: false, paid_on: null, note: fromReminder.note,
+  } : undefined);
+  const [paid, setPaid] = useState(d?.paid ?? false);
+  const [client, setClient] = useState(d?.client_id ?? (d?.client_name ? "__other" : ""));
   const [armed, setArmed] = useState(false);
   const [removing, startRemove] = useTransition();
   useEffect(() => { if (state.ok) { onClose(); router.refresh(); } }, [state, onClose, router]);
@@ -290,21 +315,22 @@ function PayoutEditor({ payout, people, clients, me, manager, today, onClose }: 
     <Modal title={payout ? "Edit payout" : "Log a payout"} onClose={onClose}>
       <form action={action}>
         {payout && <input type="hidden" name="id" value={payout.id} />}
+        {fromReminder && <input type="hidden" name="reminder" value={fromReminder.key} />}
         <div className="row top">
-          <div className="field"><label htmlFor="po-day">Date</label><input className="input" id="po-day" name="day" type="date" defaultValue={payout?.day ?? today} required /></div>
+          <div className="field"><label htmlFor="po-day">Date</label><input className="input" id="po-day" name="day" type="date" defaultValue={d?.day ?? today} required /></div>
           {manager ? (
             <div className="field"><label htmlFor="po-who">Team member</label>
-              <select className="sel" id="po-who" name="member" defaultValue={payout?.member_id ?? me}>
+              <select className="sel" id="po-who" name="member" defaultValue={d?.member_id ?? me}>
                 {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name}</option>)}
               </select></div>
           ) : null}
         </div>
         <div className="row top">
           <div className="field"><label htmlFor="po-kind">Type</label>
-            <select className="sel" id="po-kind" name="kind" defaultValue={payout?.kind ?? "Setter commission"}>
+            <select className="sel" id="po-kind" name="kind" defaultValue={d?.kind ?? "Setter commission"}>
               {PAYOUT_KINDS.map((k) => <option key={k}>{k}</option>)}
             </select></div>
-          <div className="field"><label htmlFor="po-amt">Amount</label><input className="input" id="po-amt" name="amount" inputMode="decimal" defaultValue={payout ? String(payout.amount) : ""} placeholder="75" required /></div>
+          <div className="field"><label htmlFor="po-amt">Amount</label><input className="input" id="po-amt" name="amount" inputMode="decimal" defaultValue={d ? String(d.amount) : ""} placeholder="75" required /></div>
         </div>
         <div className="field"><label htmlFor="po-client">Client (optional)</label>
           <select className="sel" id="po-client" name={client === "__other" ? undefined : "client"} value={client} onChange={(e) => setClient(e.target.value)}>
@@ -312,13 +338,13 @@ function PayoutEditor({ payout, people, clients, me, manager, today, onClose }: 
             {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             <option value="__other">Someone not in the portal…</option>
           </select>
-          {client === "__other" && <input className="input" name="client_name" aria-label="Client name" defaultValue={payout?.client_id ? "" : payout?.client_name ?? ""} placeholder="Client name" autoFocus />}
+          {client === "__other" && <input className="input" name="client_name" aria-label="Client name" defaultValue={d?.client_id ? "" : d?.client_name ?? ""} placeholder="Client name" autoFocus />}
         </div>
-        <div className="field"><label htmlFor="po-note">Notes (optional)</label><textarea className="input" id="po-note" name="note" rows={2} defaultValue={payout?.note ?? ""} placeholder="3% of $2,500 for December" /></div>
+        <div className="field"><label htmlFor="po-note">Notes (optional)</label><textarea className="input" id="po-note" name="note" rows={2} defaultValue={d?.note ?? ""} placeholder="3% of $2,500 for December" /></div>
         {manager && (
           <div className="row" style={{ alignItems: "center", gap: 12 }}>
             <label className="row" style={{ alignItems: "center", gap: 8 }}><input type="checkbox" name="paid" checked={paid} onChange={(e) => setPaid(e.target.checked)} /> Paid</label>
-            {paid && <div className="field" style={{ maxWidth: 200 }}><label htmlFor="po-paidon">Paid on</label><input className="input" id="po-paidon" name="paid_on" type="date" defaultValue={payout?.paid_on ?? today} /></div>}
+            {paid && <div className="field" style={{ maxWidth: 200 }}><label htmlFor="po-paidon">Paid on</label><input className="input" id="po-paidon" name="paid_on" type="date" defaultValue={d?.paid_on ?? today} /></div>}
           </div>
         )}
         {state.error && <p className="error">{state.error}</p>}
@@ -375,5 +401,83 @@ export function ReferralTiers({ calc, canEdit }: { calc: Calculator; canEdit: bo
     <EditTable part="tiers" canEdit={canEdit} addLabel="Add a tier" rows={calc.tiers} blank={{ min: 0, bonus: 0 }}
       cols={[{ key: "min", label: "Monthly package from", kind: "money" }, { key: "bonus", label: "Bonus", kind: "money" }]}
       wrapKey={(tiers) => ({ part: "calculator", value: { ...calc, tiers } })} />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Who earns on which client. Reminders to pay come from these.
+// ---------------------------------------------------------------------------
+
+export function CommissionSetup({ assignments, people, clients, today }: {
+  assignments: Assignment[];
+  people: Person[];
+  /** With the date each client signed (their first contract, or their start date), to fill in. */
+  clients: (ClientOpt & { signed: string | null })[];
+  today: string;
+}) {
+  const router = useRouter();
+  const [state, action, pending] = useActionState(saveCommission, {});
+  const [open, setOpen] = useState(false);
+  const [clientId, setClientId] = useState("");
+  const [signed, setSigned] = useState(today);
+  const [removing, start] = useTransition();
+  const name = new Map(clients.map((c) => [c.id, c.name]));
+  useEffect(() => { if (state.ok) { setOpen(false); router.refresh(); } }, [state, router]);
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <p className="note">
+        Add who earns on each client and you&apos;ll get a reminder to pay them: each month a setter&apos;s or closer&apos;s client pays,
+        when a referred client&apos;s first invoice is paid, and at month 7 from the date they signed. Amounts use the rates on the Calculator tab.
+      </p>
+      <div className="pay-scroll">
+        <table className="pay-table">
+          <thead><tr><th>Client</th><th>Team member</th><th>Earns as</th><th>Signed</th><th aria-label="Remove" /></tr></thead>
+          <tbody>
+            {assignments.map((a) => (
+              <tr key={a.id}>
+                <td>{name.get(a.client_id) ?? "Archived client"}</td>
+                <td>{a.member_name}</td>
+                <td><span className="pay-kind">{ROLE_LABEL[a.role]}</span></td>
+                <td className="nowrap">{day(a.signed_on)}</td>
+                <td className="r"><button type="button" className="linkbtn note" disabled={removing} onClick={() => start(async () => { await deleteCommission(a.id); router.refresh(); })}>Remove</button></td>
+              </tr>
+            ))}
+            {!assignments.length && <tr><td colSpan={5} className="note">No one set up yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div><button type="button" className="btn sm" onClick={() => { setClientId(""); setSigned(today); setOpen(true); }}>Add who earns on a client</button></div>
+      {open && (
+        <Modal title="Who earns on a client" onClose={() => setOpen(false)}>
+          <form action={action}>
+            <div className="field"><label htmlFor="cm-client">Client</label>
+              <select className="sel" id="cm-client" name="client" value={clientId} required
+                onChange={(e) => { setClientId(e.target.value); setSigned(clients.find((c) => c.id === e.target.value)?.signed ?? today); }}>
+                <option value="" disabled>Choose a client…</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select></div>
+            <div className="row top">
+              <div className="field"><label htmlFor="cm-who">Team member</label>
+                <select className="sel" id="cm-who" name="member" defaultValue="" required>
+                  <option value="" disabled>Choose…</option>
+                  {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name}</option>)}
+                </select></div>
+              <div className="field"><label htmlFor="cm-role">Earns as</label>
+                <select className="sel" id="cm-role" name="role" defaultValue="setter">
+                  {(Object.keys(ROLE_LABEL) as CommissionRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                </select></div>
+            </div>
+            <div className="field" style={{ maxWidth: 240 }}><label htmlFor="cm-signed">Date the client signed</label>
+              <input className="input" id="cm-signed" name="signed_on" type="date" value={signed} onChange={(e) => setSigned(e.target.value)} required />
+              <span className="note">Commission counts from this month. Month 7 is six months after it.</span></div>
+            {state.error && <p className="error">{state.error}</p>}
+            <div className="row">
+              <button className="btn sm" disabled={pending}>{pending ? "Saving…" : "Add"}</button>
+              <button type="button" className="btn sm line" onClick={() => setOpen(false)}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import { extendAllSeries } from "@/lib/shoots.server";
 import { flagRenewals } from "@/lib/contracts.server";
 import { remindUnjoinedInvites } from "@/lib/invites.server";
 import { quarterlyReviewTasks } from "@/lib/teamScorecard.server";
+import { announcePayReminders } from "@/lib/pay.server";
 
 const LABEL = ["", "2 days", "5 days", "1 week"];
 
@@ -74,5 +75,7 @@ export async function GET(request: NextRequest) {
   const inviteReminders = await remindUnjoinedInvites();
   // First week of each quarter: the owner's quarterly review task for each teammate with a scorecard.
   const quarterlyReviews = await quarterlyReviewTasks().catch((err) => { console.error("Quarterly reviews failed", err); return 0; });
-  return NextResponse.json({ reminded: sent, loginsRemoved, recurring, renewals, inviteReminders, shootsAdded, quarterlyReviews });
+  // Team payments that came due from Pay & commission: a bell notification and an email to the owner.
+  const payReminders = await announcePayReminders().catch((err) => { console.error("Pay reminders failed", err); return 0; });
+  return NextResponse.json({ reminded: sent, loginsRemoved, recurring, renewals, inviteReminders, shootsAdded, quarterlyReviews, payReminders });
 }

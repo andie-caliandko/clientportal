@@ -70,6 +70,7 @@ export async function savePayout(_: Result, form: FormData): Promise<Result> {
     ...(v.manager ? { paid, paid_on: paid ? (isDate(paidOn) ? paidOn : day) : null } : {}),
   };
 
+  const reminder = v.manager ? String(form.get("reminder") ?? "").slice(0, 200) : "";
   if (id) {
     const { data: row } = await admin.from("payouts").select("member_id, paid").eq("id", id).eq("agency_id", v.agency.id).maybeSingle();
     if (!row) return { error: "That payout wasn't found." };
@@ -77,8 +78,10 @@ export async function savePayout(_: Result, form: FormData): Promise<Result> {
     const { error } = await admin.from("payouts").update(fields).eq("id", id);
     if (error) return { error: "That couldn't be saved." };
   } else {
-    const { error } = await admin.from("payouts").insert({ ...fields, agency_id: v.agency.id, created_by: v.userId });
+    const { data: created, error } = await admin.from("payouts").insert({ ...fields, agency_id: v.agency.id, created_by: v.userId }).select("id").single();
     if (error) return { error: "That couldn't be saved." };
+    // Logged from a reminder: that reminder is done.
+    if (reminder) await admin.from("pay_reminder_marks").upsert({ agency_id: v.agency.id, key: reminder, status: "logged", payout_id: created.id, updated_at: new Date().toISOString() });
   }
   refresh();
   return { ok: id ? "Saved." : "Payout added." };
@@ -121,4 +124,46 @@ export async function savePaySharing(_: Result, form: FormData): Promise<Result>
   if (error) return { error: "That couldn't be saved." };
   revalidatePath("/team", "layout");
   return { ok: share.length ? `${share.length} ${share.length === 1 ? "person" : "people"} can open this.` : "Only you can open this." };
+}
+
+/** A reminder the owner doesn't need (paid some other way, or not owed). */
+export async function dismissReminder(key: string): Promise<Result> {
+  const v = await viewer();
+  if (!v.manager) return { error: "Only the owner can dismiss reminders." };
+  await createAdminClient().from("pay_reminder_marks").upsert({ agency_id: v.agency.id, key: key.slice(0, 200), status: "dismissed", updated_at: new Date().toISOString() });
+  refresh();
+  return { ok: "Dismissed." };
+}
+
+/** Who earns on a client, and as what. Reminders come from these. */
+export async function saveCommission(_: Result, form: FormData): Promise<Result> {
+  const v = await viewer();
+  if (!v.manager) return { error: "Only the owner can set this up." };
+  const admin = createAdminClient();
+  const clientId = String(form.get("client") ?? "");
+  const memberId = String(form.get("member") ?? "");
+  const role = String(form.get("role") ?? "");
+  const signed = String(form.get("signed_on") ?? "");
+  if (!["setter", "closer", "setter_closer", "referral"].includes(role)) return { error: "Pick what they earn as." };
+  if (!isDate(signed)) return { error: "Pick the date the client signed." };
+  const [{ data: c }, { data: person }] = await Promise.all([
+    admin.from("clients").select("id").eq("agency_id", v.agency.id).eq("id", clientId).maybeSingle(),
+    admin.from("agency_members").select("user_id, display_name").eq("agency_id", v.agency.id).eq("user_id", memberId).maybeSingle(),
+  ]);
+  if (!c) return { error: "Pick the client." };
+  if (!person) return { error: "Pick the team member." };
+  const { error } = await admin.from("pay_commissions").insert({
+    agency_id: v.agency.id, client_id: c.id, member_id: person.user_id, member_name: person.display_name, role, signed_on: signed, created_by: v.userId,
+  });
+  if (error) return { error: "That couldn't be saved." };
+  refresh();
+  return { ok: "Added." };
+}
+
+export async function deleteCommission(id: string): Promise<Result> {
+  const v = await viewer();
+  if (!v.manager) return { error: "Only the owner can change this." };
+  await createAdminClient().from("pay_commissions").delete().eq("id", id).eq("agency_id", v.agency.id);
+  refresh();
+  return { ok: "Removed." };
 }
