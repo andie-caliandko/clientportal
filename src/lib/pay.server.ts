@@ -9,20 +9,27 @@ const addMonths = (d: string, n: number) => {
   return new Date(Date.UTC(y, m - 1 + n, Math.min(day, last))).toISOString().slice(0, 10);
 };
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
+const KIND: Record<CommissionRole, string> = {
+  setter: "Setter commission", closer: "Closer commission", setter_closer: "Setter + closer commission",
+  renewal: "Renewal commission", upsell: "Upsell commission", referral: "Team referral",
+};
 
 function rateFor(role: CommissionRole, c: Calculator) {
-  return role === "setter" ? c.setterRate : role === "closer" ? c.closerRate : role === "setter_closer" ? c.setterRate + c.closerRate : 0;
+  return role === "setter" ? c.setterRate : role === "closer" ? c.closerRate : role === "setter_closer" ? c.setterRate + c.closerRate
+    : role === "renewal" ? c.renewalRate : role === "upsell" ? c.upsellRate : 0;
 }
 
 /**
  * Every payment due from the commissions set up, oldest first, minus the ones already
  * logged or dismissed:
  * - setter / closer: each month the client has paid, from the month they signed
+ * - renewal: each month the client has paid since they renewed, on what they paid
+ * - upsell: each month the client has paid since the upsell started, on the amount it added
  * - team referral: the bonus once their first invoice is paid, and the retention bonus at month 7
  */
 export async function payReminders(agencyId: string, today: string, opts: { includeHandled?: boolean } = {}) {
   const admin = createAdminClient();
-  const { data: rows } = await admin.from("pay_commissions").select("id, client_id, member_id, member_name, role, signed_on").eq("agency_id", agencyId);
+  const { data: rows } = await admin.from("pay_commissions").select("id, client_id, member_id, member_name, role, signed_on, amount").eq("agency_id", agencyId);
   const assignments = (rows ?? []) as Assignment[];
   if (!assignments.length) return { reminders: [] as PayReminder[], marks: new Map<string, string>() };
   const clientIds = [...new Set(assignments.map((a) => a.client_id))];
@@ -50,12 +57,14 @@ export async function payReminders(agencyId: string, today: string, opts: { incl
       for (const i of paid) {
         const month = String(i.month).slice(0, 7);
         // A covered month (paid in full earlier) is $0 and earns nothing on its own.
-        const billed = i.amount === null ? fee.get(a.client_id) ?? 0 : Number(i.amount);
+        const paidAmount = i.amount === null ? fee.get(a.client_id) ?? 0 : Number(i.amount);
+        // An upsell earns on what it added, not the whole fee.
+        const billed = a.role === "upsell" ? (paidAmount ? Number(a.amount) || 0 : 0) : paidAmount;
         if (!billed || !rate) continue;
         out.push({
-          ...base, key: `c:${a.id}:${month}`, kind: a.role === "closer" ? "Closer commission" : a.role === "setter" ? "Setter commission" : "Setter + closer commission",
+          ...base, key: `c:${a.id}:${month}`, kind: KIND[a.role],
           amount: Math.round(billed * rate * 100) / 100, due: String(i.paid_at ?? `${month}-01`).slice(0, 10),
-          label: `${monthName(month)} commission`, note: `${ROLE_LABEL[a.role]} ${pct(rate)} of ${billed.toLocaleString("en-US", { style: "currency", currency: "USD" })} for ${monthName(month)}`,
+          label: `${monthName(month)} ${a.role === "renewal" ? "renewal " : a.role === "upsell" ? "upsell " : ""}commission`, note: `${ROLE_LABEL[a.role]} ${pct(rate)} of ${billed.toLocaleString("en-US", { style: "currency", currency: "USD" })}${a.role === "upsell" ? " added" : ""} for ${monthName(month)}`,
         });
       }
     } else {

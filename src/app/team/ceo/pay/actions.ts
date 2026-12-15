@@ -144,8 +144,10 @@ export async function saveCommission(_: Result, form: FormData): Promise<Result>
   const memberId = String(form.get("member") ?? "");
   const role = String(form.get("role") ?? "");
   const signed = String(form.get("signed_on") ?? "");
-  if (!["setter", "closer", "setter_closer", "referral"].includes(role)) return { error: "Pick what they earn as." };
-  if (!isDate(signed)) return { error: "Pick the date the client signed." };
+  if (!["setter", "closer", "setter_closer", "referral", "renewal", "upsell"].includes(role)) return { error: "Pick what they earn as." };
+  if (!isDate(signed)) return { error: role === "renewal" ? "Pick the date the client renewed." : role === "upsell" ? "Pick the date the upsell starts." : "Pick the date the client signed." };
+  const added = Math.round(Number(String(form.get("amount") ?? "").replace(/[$,\s]/g, "")) * 100) / 100;
+  if (role === "upsell" && !(added > 0 && added < 1_000_000)) return { error: "Enter how much the upsell adds each month." };
   const [{ data: c }, { data: person }] = await Promise.all([
     admin.from("clients").select("id").eq("agency_id", v.agency.id).eq("id", clientId).maybeSingle(),
     admin.from("agency_members").select("user_id, display_name").eq("agency_id", v.agency.id).eq("user_id", memberId).maybeSingle(),
@@ -153,7 +155,7 @@ export async function saveCommission(_: Result, form: FormData): Promise<Result>
   if (!c) return { error: "Pick the client." };
   if (!person) return { error: "Pick the team member." };
   const { error } = await admin.from("pay_commissions").insert({
-    agency_id: v.agency.id, client_id: c.id, member_id: person.user_id, member_name: person.display_name, role, signed_on: signed, created_by: v.userId,
+    agency_id: v.agency.id, client_id: c.id, member_id: person.user_id, member_name: person.display_name, role, signed_on: signed, amount: role === "upsell" ? added : null, created_by: v.userId,
   });
   if (error) return { error: "That couldn't be saved." };
   refresh();

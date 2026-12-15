@@ -301,6 +301,8 @@ export function NewClientForm({ members, agencyId, meId, defaults, autoDrive = f
         {!others.length && <p className="note">No one else to add yet. Admins can already see every account.</p>}
       </fieldset>
 
+      <SourcePicker members={members} />
+
       <h2>Main contact</h2>
       <div className="row">{f("contact_name", "Name", { required: sendNow, defaultValue: defaults?.contactName })}{f("contact_email", "Email", { type: "email", required: sendNow, defaultValue: defaults?.contactEmail })}</div>
       <label className="row" style={{ alignItems: "center", gap: 8 }}>
@@ -1421,6 +1423,38 @@ export function DriveShareToggle({ clientId, shared, hasFolder }: { clientId: st
       </label>
       <span className="note">{!hasFolder ? "Add their Drive folder link under Client info first." : pending ? "Updating Google Drive…" : on ? "They can open it from their portal and add files." : "Only your team can open it."}</span>
       {msg.error && <span className="error">{msg.error}</span>}
+    </div>
+  );
+}
+
+/** How the client came in, so whoever earns on it is set up in Pay & commission. */
+const SOURCES = [
+  { id: "none", label: "No one on the team", note: "They found us on their own, or it was your lead and you closed it" },
+  { id: "referral", label: "A team member referred them", note: "Warm intro. You ran the call and closed" },
+  { id: "setter", label: "A setter booked the call", note: "You ran the call and closed" },
+  { id: "setter_closer", label: "A setter booked it and closed it", note: "One person did both" },
+  { id: "closer", label: "A closer closed your lead", note: "Your lead, they ran the call and closed" },
+] as const;
+
+function SourcePicker({ members }: { members: Opt[] }) {
+  const [source, setSource] = useState("");
+  const who = source === "referral" ? "Who referred them?" : source === "closer" ? "Which closer?" : "Which setter?";
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <fieldset className="checks">
+        <legend>Did anyone on the team bring them in?</legend>
+      {SOURCES.map((s) => (
+        <label key={s.id}><input type="radio" name="source" value={s.id} required checked={source === s.id} onChange={() => setSource(s.id)} /> {s.label} <span className="note">· {s.note}</span></label>
+      ))}
+      </fieldset>
+      {source && source !== "none" && (
+        <div className="field" style={{ maxWidth: 320 }}><label htmlFor="source_member">{who}</label>
+          <select className="sel" id="source_member" name="source_member" required defaultValue="">
+            <option value="" disabled>Choose…</option>
+            {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
+          </select></div>
+      )}
+      <p className="note">They&apos;re added to Who earns on each client in Pay &amp; commission, counting from the start date, and you get reminders to pay them.</p>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 export type PayRate = { category: string; when: string; who: string; pay: string; how: string; paidWhen: string; note: string };
 export type PayRule = { rule: string; detail: string };
 export type ReferralTier = { min: number; bonus: number };
-export type Calculator = { setterRate: number; closerRate: number; retentionBonus: number; tiers: ReferralTier[] };
+export type Calculator = { setterRate: number; closerRate: number; retentionBonus: number; renewalRate: number; upsellRate: number; tiers: ReferralTier[] };
 export type ShootPackage = { name: string; photographer: "Lead" | "Content" | "None"; photoHours: number; videoHours: number; price: number };
 export type Shoot = { leadRate: number; contentRate: number; videoRate: number; packages: ShootPackage[]; note: string };
 export type PaySettings = { rates: PayRate[]; rules: PayRule[]; calculator: Calculator; shoot: Shoot };
@@ -14,7 +14,7 @@ export type Payout = {
 };
 
 /** Payout types, in the order they show. */
-export const PAYOUT_KINDS = ["Team referral", "Retention bonus", "Setter commission", "Closer commission", "Setter + closer commission", "Photography", "Content shoot", "Videography", "Base pay", "Other"] as const;
+export const PAYOUT_KINDS = ["Team referral", "Retention bonus", "Setter commission", "Closer commission", "Setter + closer commission", "Renewal commission", "Upsell commission", "Photography", "Content shoot", "Videography", "Base pay", "Other"] as const;
 
 const num = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
 const str = (v: unknown, max = 500) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -32,7 +32,7 @@ export function cleanSettings(raw: { rates?: unknown; rules?: unknown; calculato
     }),
     rules: list(raw?.rules).slice(0, 100).map((r) => { const x = obj(r); return { rule: str(x.rule, 120), detail: str(x.detail, 1000) }; }),
     calculator: {
-      setterRate: num(c.setterRate), closerRate: num(c.closerRate), retentionBonus: num(c.retentionBonus),
+      setterRate: num(c.setterRate), closerRate: num(c.closerRate), retentionBonus: num(c.retentionBonus), renewalRate: num(c.renewalRate), upsellRate: num(c.upsellRate),
       tiers: list(c.tiers).slice(0, 10).map((t) => { const x = obj(t); return { min: num(x.min), bonus: num(x.bonus) }; }).sort((a, b) => a.min - b.min),
     },
     shoot: {
@@ -58,11 +58,13 @@ export function packageMath(p: ShootPackage, s: Shoot) {
   return { photo, video, keep, margin: p.price ? keep / p.price : 0 };
 }
 
-export type CommissionRole = "setter" | "closer" | "setter_closer" | "referral";
-export const ROLE_LABEL: Record<CommissionRole, string> = { setter: "Setter", closer: "Closer", setter_closer: "Setter + closer", referral: "Team referral" };
+export type CommissionRole = "setter" | "closer" | "setter_closer" | "referral" | "renewal" | "upsell";
+export const ROLE_LABEL: Record<CommissionRole, string> = { setter: "Setter", closer: "Closer", setter_closer: "Setter + closer", referral: "Team referral", renewal: "Renewal", upsell: "Upsell" };
+/** The date each kind counts from. */
+export const ROLE_DATE: Record<CommissionRole, string> = { setter: "Date the client signed", closer: "Date the client signed", setter_closer: "Date the client signed", referral: "Date the client signed", renewal: "Date the client renewed", upsell: "Date the upsell starts" };
 
 /** Who earns on a client, and as what. */
-export type Assignment = { id: string; client_id: string; member_id: string; member_name: string; role: CommissionRole; signed_on: string };
+export type Assignment = { id: string; client_id: string; member_id: string; member_name: string; role: CommissionRole; signed_on: string; amount?: number | null };
 
 /** A payment the owner should make, worked out from who earns on which client. */
 export type PayReminder = {

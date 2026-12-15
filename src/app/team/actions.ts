@@ -259,6 +259,11 @@ export async function createClientAccount(_: Result, form: FormData): Promise<Re
   const sendInvite = form.get("send_invite") === "on";
   if (sendInvite && (!contactName || !contactEmail)) return { error: "Add the main contact's name and email to send the invite, or untick Send the invite now." };
   if (!am) return { error: "Choose an account manager." };
+  // Who brought them in: earns on this client in Pay & commission.
+  const source = get("source");
+  const sourceMember = get("source_member");
+  if (!["none", "referral", "setter", "setter_closer", "closer"].includes(source)) return { error: "Pick whether anyone on the team brought them in." };
+  if (source !== "none" && !sourceMember) return { error: source === "referral" ? "Pick who referred them." : source === "closer" ? "Pick the closer." : "Pick the setter." };
 
   const driveId = driveFolderId(get("drive_folder"));
   // With a Clients folder set in Settings, leaving the link empty makes their folder automatically.
@@ -308,6 +313,16 @@ export async function createClientAccount(_: Result, form: FormData): Promise<Re
   if (services.length) await supabase.from("clients").update({ services, health_tracked: isSocial(services) }).eq("id", client.id);
   if (extraTeam.length) {
     await supabase.from("client_team").insert(extraTeam.map((user_id) => ({ client_id: client.id, user_id })));
+  }
+  if (source !== "none") {
+    const admin = createAdminClient();
+    const { data: person } = await admin.from("agency_members").select("user_id, display_name").eq("agency_id", v.agency.id).eq("user_id", sourceMember).maybeSingle();
+    if (person) {
+      const signed = get("start_date") || new Intl.DateTimeFormat("en-CA", { timeZone: v.agency.timezone }).format(new Date());
+      await admin.from("pay_commissions").insert({
+        agency_id: v.agency.id, client_id: client.id, member_id: person.user_id, member_name: person.display_name, role: source, signed_on: signed, created_by: v.userId,
+      });
+    }
   }
   // The questionnaires picked for them. None picked: nothing to fill out, so that step starts checked off.
   const forms = readForms(form);

@@ -4,7 +4,7 @@ import { useActionState, useEffect, useMemo, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 import { Modal } from "@/app/Modal";
 import { fmtMoney } from "@/lib/ceoTracker";
-import { packageMath, PAYOUT_KINDS, referralBonus, ROLE_LABEL, type Assignment, type Calculator, type CommissionRole, type PayReminder, type Payout, type Shoot } from "@/lib/pay";
+import { packageMath, PAYOUT_KINDS, referralBonus, ROLE_DATE, ROLE_LABEL, type Assignment, type Calculator, type CommissionRole, type PayReminder, type Payout, type Shoot } from "@/lib/pay";
 import { deleteCommission, deletePayout, dismissReminder, saveCommission, savePaySettings, savePaySharing, savePayout, setPayoutPaid } from "./actions";
 
 type Person = { user_id: string; display_name: string };
@@ -101,15 +101,18 @@ export function EditTable({ part, rows: initial, cols, canEdit, addLabel, blank,
 export function CommissionCalculator({ calc, canEdit }: { calc: Calculator; canEdit: boolean }) {
   const router = useRouter();
   const [retainer, setRetainer] = useState("2500");
-  const [nums, setNums] = useState({ setter: String(calc.setterRate * 100), closer: String(calc.closerRate * 100), retention: String(calc.retentionBonus) });
+  const [nums, setNums] = useState({ setter: String(calc.setterRate * 100), closer: String(calc.closerRate * 100), retention: String(calc.retentionBonus), renewal: String(Math.round(calc.renewalRate * 1000) / 10), upsell: String(Math.round(calc.upsellRate * 1000) / 10) });
+  const [added, setAdded] = useState("1000");
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const r = Number(retainer.replace(/[$,\s]/g, "")) || 0;
   const setter = (Number(nums.setter) || 0) / 100, closer = (Number(nums.closer) || 0) / 100;
   const referral = referralBonus(r, calc.tiers);
   const retention = Number(nums.retention) || 0;
+  const renewal = (Number(nums.renewal) || 0) / 100, upsell = (Number(nums.upsell) || 0) / 100;
+  const add = Number(added.replace(/[$,\s]/g, "")) || 0;
   const line = (label: string, value: number, sub?: string) => (
-    <div className="pay-line"><span>{label}{sub && <span className="note"> {sub}</span>}</span><b>{fmtMoney(value)}</b></div>
+    <div className="pay-line"><span>{label}{sub && <span className="note"> {sub}</span>}</span><b>{fmtMoney(Math.round(value * 100) / 100)}</b></div>
   );
   return (
     <div className="pay-calc">
@@ -121,10 +124,15 @@ export function CommissionCalculator({ calc, canEdit }: { calc: Calculator; canE
           <div className="field"><label htmlFor="pc-clo">Closer rate (%)</label><input className="input" id="pc-clo" inputMode="decimal" value={nums.closer} disabled={!canEdit} onChange={(e) => setNums({ ...nums, closer: e.target.value })} /></div>
         </div>
         <div className="field" style={{ maxWidth: 260 }}><label htmlFor="pc-rb">Retention bonus at month 7</label><input className="input" id="pc-rb" inputMode="decimal" value={nums.retention} disabled={!canEdit} onChange={(e) => setNums({ ...nums, retention: e.target.value })} /></div>
+        <div className="row top">
+          <div className="field"><label htmlFor="pc-ren">Renewal rate (%)</label><input className="input" id="pc-ren" inputMode="decimal" value={nums.renewal} disabled={!canEdit} onChange={(e) => setNums({ ...nums, renewal: e.target.value })} /></div>
+          <div className="field"><label htmlFor="pc-up">Upsell rate (%)</label><input className="input" id="pc-up" inputMode="decimal" value={nums.upsell} disabled={!canEdit} onChange={(e) => setNums({ ...nums, upsell: e.target.value })} /></div>
+        </div>
+        <div className="field" style={{ maxWidth: 260 }}><label htmlFor="pc-add">An upsell that adds (per month)</label><input className="input" id="pc-add" inputMode="decimal" value={added} onChange={(e) => setAdded(e.target.value)} /></div>
         {canEdit && (
           <div className="row" style={{ alignItems: "center", gap: 10 }}>
             <button type="button" className="btn sm line" disabled={pending} onClick={() => start(async () => {
-              const res = await savePaySettings("calculator", { ...calc, setterRate: setter, closerRate: closer, retentionBonus: retention });
+              const res = await savePaySettings("calculator", { ...calc, setterRate: setter, closerRate: closer, retentionBonus: retention, renewalRate: renewal, upsellRate: upsell });
               setSaved(res.error ?? "Saved as your rates.");
               router.refresh();
             })}>{pending ? "Saving…" : "Save these rates"}</button>
@@ -142,6 +150,10 @@ export function CommissionCalculator({ calc, canEdit }: { calc: Calculator; canE
         {line("Retention bonus at month 7", retention)}
         <div className="pay-line total"><span>Total referral pay</span><b>{fmtMoney(referral + retention)}</b></div>
         <p className="note">Pay one or the other on a client: a team referral bonus or a sales commission, not both.</p>
+        <h3>Keeping and growing clients</h3>
+        {line("Client renews", r * renewal, `${pct(renewal)}, each month they pay after renewing`)}
+        {line("Client adds an upsell", add * upsell, `${pct(upsell)} of ${fmtMoney(add)} added, each month they pay it`)}
+        <p className="note">For whoever manages the client. This is on top of any setter, closer or referral pay.</p>
       </div>
     </div>
   );
@@ -420,24 +432,28 @@ export function CommissionSetup({ assignments, people, clients, today }: {
   const [open, setOpen] = useState(false);
   const [clientId, setClientId] = useState("");
   const [signed, setSigned] = useState(today);
+  const [role, setRole] = useState<CommissionRole>("setter");
   const [removing, start] = useTransition();
+  // Setters, closers and referrals count from the date the client signed; a renewal or upsell from its own date.
+  const fromSigning = (r: CommissionRole) => r !== "renewal" && r !== "upsell";
+  const signedFor = (id: string, r: CommissionRole) => (fromSigning(r) ? clients.find((c) => c.id === id)?.signed ?? today : today);
   const name = new Map(clients.map((c) => [c.id, c.name]));
   useEffect(() => { if (state.ok) { setOpen(false); router.refresh(); } }, [state, router]);
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <p className="note">
-        Add who earns on each client and you&apos;ll get a reminder to pay them: each month a setter&apos;s or closer&apos;s client pays,
-        when a referred client&apos;s first invoice is paid, and at month 7 from the date they signed. Amounts use the rates on the Calculator tab.
+        Add who earns on each client and you&apos;ll get a reminder to pay them: each month a setter&apos;s, closer&apos;s or renewal client pays,
+        each month an upsell keeps being paid, when a referred client&apos;s first invoice is paid, and at month 7 from the date they signed. Amounts use the rates on the Calculator tab.
       </p>
       <div className="pay-scroll">
         <table className="pay-table">
-          <thead><tr><th>Client</th><th>Team member</th><th>Earns as</th><th>Signed</th><th aria-label="Remove" /></tr></thead>
+          <thead><tr><th>Client</th><th>Team member</th><th>Earns as</th><th>Counts from</th><th aria-label="Remove" /></tr></thead>
           <tbody>
             {assignments.map((a) => (
               <tr key={a.id}>
                 <td>{name.get(a.client_id) ?? "Archived client"}</td>
                 <td>{a.member_name}</td>
-                <td><span className="pay-kind">{ROLE_LABEL[a.role]}</span></td>
+                <td><span className="pay-kind">{ROLE_LABEL[a.role]}</span>{a.role === "upsell" && a.amount ? <span className="note"> +{fmtMoney(Number(a.amount))}/mo</span> : null}</td>
                 <td className="nowrap">{day(a.signed_on)}</td>
                 <td className="r"><button type="button" className="linkbtn note" disabled={removing} onClick={() => start(async () => { await deleteCommission(a.id); router.refresh(); })}>Remove</button></td>
               </tr>
@@ -446,13 +462,13 @@ export function CommissionSetup({ assignments, people, clients, today }: {
           </tbody>
         </table>
       </div>
-      <div><button type="button" className="btn sm" onClick={() => { setClientId(""); setSigned(today); setOpen(true); }}>Add who earns on a client</button></div>
+      <div><button type="button" className="btn sm" onClick={() => { setClientId(""); setSigned(today); setRole("setter"); setOpen(true); }}>Add who earns on a client</button></div>
       {open && (
         <Modal title="Who earns on a client" onClose={() => setOpen(false)}>
           <form action={action}>
             <div className="field"><label htmlFor="cm-client">Client</label>
               <select className="sel" id="cm-client" name="client" value={clientId} required
-                onChange={(e) => { setClientId(e.target.value); setSigned(clients.find((c) => c.id === e.target.value)?.signed ?? today); }}>
+                onChange={(e) => { setClientId(e.target.value); setSigned(signedFor(e.target.value, role)); }}>
                 <option value="" disabled>Choose a client…</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select></div>
@@ -463,13 +479,20 @@ export function CommissionSetup({ assignments, people, clients, today }: {
                   {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name}</option>)}
                 </select></div>
               <div className="field"><label htmlFor="cm-role">Earns as</label>
-                <select className="sel" id="cm-role" name="role" defaultValue="setter">
+                <select className="sel" id="cm-role" name="role" value={role}
+                  onChange={(e) => { const r = e.target.value as CommissionRole; if (fromSigning(r) !== fromSigning(role)) setSigned(signedFor(clientId, r)); setRole(r); }}>
                   {(Object.keys(ROLE_LABEL) as CommissionRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                 </select></div>
             </div>
-            <div className="field" style={{ maxWidth: 240 }}><label htmlFor="cm-signed">Date the client signed</label>
-              <input className="input" id="cm-signed" name="signed_on" type="date" value={signed} onChange={(e) => setSigned(e.target.value)} required />
-              <span className="note">Commission counts from this month. Month 7 is six months after it.</span></div>
+            <div className="row top">
+              <div className="field" style={{ maxWidth: 240 }}><label htmlFor="cm-signed">{ROLE_DATE[role]}</label>
+                <input className="input" id="cm-signed" name="signed_on" type="date" value={signed} onChange={(e) => setSigned(e.target.value)} required />
+                <span className="note">{role === "referral" ? "Month 7 is six months after it." : role === "renewal" ? "They earn on each month the client pays from this month on." : role === "upsell" ? "They earn on the added amount each month the client pays from this month on." : "Commission counts from this month."}</span></div>
+              {role === "upsell" && (
+                <div className="field" style={{ maxWidth: 200 }}><label htmlFor="cm-amt">Adds each month</label>
+                  <input className="input" id="cm-amt" name="amount" inputMode="decimal" placeholder="$1,000" required /></div>
+              )}
+            </div>
             {state.error && <p className="error">{state.error}</p>}
             <div className="row">
               <button className="btn sm" disabled={pending}>{pending ? "Saving…" : "Add"}</button>

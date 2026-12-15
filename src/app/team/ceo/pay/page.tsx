@@ -31,7 +31,7 @@ export default async function PayPage() {
   // Payments due, who earns on which client, and when each client signed (managers only).
   const [due, assignRows, contracts] = manager ? await Promise.all([
     payReminders(agency.id, today),
-    admin.from("pay_commissions").select("id, client_id, member_id, member_name, role, signed_on").eq("agency_id", agency.id).order("created_at"),
+    admin.from("pay_commissions").select("id, client_id, member_id, member_name, role, signed_on, amount").eq("agency_id", agency.id).order("created_at"),
     admin.from("client_contracts").select("client_id, start_date").eq("agency_id", agency.id),
   ]) : [null, null, null];
   const firstContract = new Map<string, string>();
