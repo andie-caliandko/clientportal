@@ -5,7 +5,7 @@ import { payReminders } from "@/lib/pay.server";
 import { requireTeam } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/server";
 import { CeoTabs } from "../CeoTabs";
-import { CommissionCalculator, CommissionSetup, EditTable, PaySharing, PayoutLog, ReferralTiers, ShootPackages } from "./PayViews";
+import { CommissionCalculator, CommissionSetup, EditTable, GroupedRates, PaySharing, PayoutLog, ReferralTiers } from "./PayViews";
 import { fmtMoney } from "@/lib/ceoTracker";
 
 export const dynamic = "force-dynamic";
@@ -49,21 +49,11 @@ export default async function PayPage() {
     { id: "rates", label: "Pay rates & rules", content: (
       <div style={{ display: "grid", gap: 26 }}>
       <div style={{ display: "grid", gap: 10 }}>
-      <h3 className="pay-h3">Pay rates</h3>
-      <EditTable part="rates" canEdit={owner} addLabel="Add a rate" rows={s.rates}
-        blank={{ category: "", when: "", who: "", pay: "", how: "", paidWhen: "", note: "" }}
-        cols={[
-          { key: "category", label: "Category", width: "11em" },
-          { key: "when", label: "When it happens", kind: "long" },
-          { key: "who", label: "Who earns it" },
-          { key: "pay", label: "Pay", width: "7em" },
-          { key: "how", label: "How it's figured", kind: "long" },
-          { key: "paidWhen", label: "When it's paid", kind: "long" },
-          { key: "note", label: "Source", kind: "long" },
-        ]} />
+      <h2 className="pay-h2">Pay rates</h2>
+      <GroupedRates rates={s.rates} canEdit={owner} />
       </div>
       <div style={{ display: "grid", gap: 10 }}>
-      <h3 className="pay-h3">Commission rules</h3>
+      <h2 className="pay-h2">Commission rules</h2>
       <EditTable part="rules" canEdit={owner} addLabel="Add a rule" rows={s.rules} blank={{ rule: "", detail: "" }}
         cols={[{ key: "rule", label: "Rule", width: "14em" }, { key: "detail", label: "How it works", kind: "long" }]} />
       </div>
@@ -79,7 +69,6 @@ export default async function PayPage() {
       </div>
     ) },
     ...(owner ? [
-      { id: "shoot", label: "Shoot packages", content: <ShootPackages shoot={s.shoot} /> },
       { id: "share", label: "Who can see this", content: <PaySharing people={people.filter((p) => p.user_id !== userId)} shared={agency.pay_shared_with ?? []} managers={agency.pay_managers ?? []} /> },
     ] : []),
   ];

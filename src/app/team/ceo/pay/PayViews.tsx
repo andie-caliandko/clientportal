@@ -4,7 +4,7 @@ import { useActionState, useEffect, useMemo, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 import { Modal } from "@/app/Modal";
 import { fmtMoney } from "@/lib/ceoTracker";
-import { packageMath, PAYOUT_KINDS, referralBonus, ROLE_DATE, ROLE_LABEL, type Assignment, type Calculator, type CommissionRole, type PayReminder, type Payout, type Shoot } from "@/lib/pay";
+import { PAYOUT_KINDS, referralBonus, ROLE_DATE, ROLE_LABEL, type Assignment, type Calculator, type CommissionRole, type PayReminder, type Payout } from "@/lib/pay";
 import { deleteCommission, deletePayout, dismissReminder, saveCommission, savePaySettings, savePaySharing, savePayout, setPayoutPaid } from "./actions";
 
 type Person = { user_id: string; display_name: string };
@@ -31,7 +31,7 @@ export function EditTable({ part, rows: initial, cols, canEdit, addLabel, blank,
   addLabel: string;
   blank: Record<string, unknown>;
   /** For parts saved inside a bigger object (shoot packages, referral tiers): builds what's saved. */
-  wrapKey?: (rows: Record<string, unknown>[]) => { part: "calculator" | "shoot"; value: unknown };
+  wrapKey?: (rows: Record<string, unknown>[]) => { part: "calculator" | "shoot" | "rates"; value: unknown };
   /** Extra read-only columns worked out from each row. */
   extra?: { label: string; value: (row: Record<string, unknown>) => React.ReactNode }[];
 }) {
@@ -44,7 +44,7 @@ export function EditTable({ part, rows: initial, cols, canEdit, addLabel, blank,
   const set = (i: number, k: string, v: unknown) => setRows((r) => r.map((row, j) => (j === i ? { ...row, [k]: v } : row)));
   const save = () => start(async () => {
     const clean = rows.map((r) => Object.fromEntries(cols.map((c) => [c.key, ["number", "money"].includes(c.kind ?? "") ? Number(String(r[c.key] ?? "").replace(/[$,\s]/g, "")) || 0 : r[c.key] ?? ""])));
-    const w = wrapKey ? wrapKey(clean) : { part: part as "rates" | "rules", value: clean };
+    const w: { part: "calculator" | "shoot" | "rates" | "rules"; value: unknown } = wrapKey ? wrapKey(clean) : { part: part as "rates" | "rules", value: clean };
     const res = await savePaySettings(w.part, w.value);
     if (res.error) return setError(res.error);
     setError(null);
@@ -155,50 +155,6 @@ export function CommissionCalculator({ calc, canEdit }: { calc: Calculator; canE
         {line("Client adds an upsell", add * upsell, `${pct(upsell)} of ${fmtMoney(add)} added, each month they pay it`)}
         <p className="note">For whoever manages the client. This is on top of any setter, closer or referral pay.</p>
       </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Shoot packages: what we charge vs. what we pay.
-// ---------------------------------------------------------------------------
-
-export function ShootPackages({ shoot }: { shoot: Shoot }) {
-  const router = useRouter();
-  const [rates, setRates] = useState({ lead: String(shoot.leadRate), content: String(shoot.contentRate), video: String(shoot.videoRate) });
-  const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
-  const live: Shoot = { ...shoot, leadRate: Number(rates.lead) || 0, contentRate: Number(rates.content) || 0, videoRate: Number(rates.video) || 0 };
-  return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <div className="row top" style={{ alignItems: "flex-end" }}>
-        <div className="field"><label htmlFor="sp-lead">Lead photographer, per hour</label><input className="input pay-input-hi" id="sp-lead" inputMode="decimal" value={rates.lead} onChange={(e) => setRates({ ...rates, lead: e.target.value })} /></div>
-        <div className="field"><label htmlFor="sp-content">Content photographer, per hour</label><input className="input pay-input-hi" id="sp-content" inputMode="decimal" value={rates.content} onChange={(e) => setRates({ ...rates, content: e.target.value })} /></div>
-        <div className="field"><label htmlFor="sp-video">Video (team member), per hour</label><input className="input pay-input-hi" id="sp-video" inputMode="decimal" value={rates.video} onChange={(e) => setRates({ ...rates, video: e.target.value })} /></div>
-        <button type="button" className="btn sm line" disabled={pending} onClick={() => start(async () => {
-          const res = await savePaySettings("shoot", live);
-          setMsg(res.error ?? "Saved.");
-          router.refresh();
-        })}>{pending ? "Saving…" : "Save rates"}</button>
-        {msg && <span className="note">{msg}</span>}
-      </div>
-      <EditTable part="shoot-packages" canEdit addLabel="Add a package"
-        rows={shoot.packages} blank={{ name: "", photographer: "Content", photoHours: 1, videoHours: 0, price: 0 }}
-        cols={[
-          { key: "name", label: "Package" },
-          { key: "photographer", label: "Photographer", kind: "choice", options: ["Lead", "Content", "None"] },
-          { key: "photoHours", label: "Photo hours", kind: "number" },
-          { key: "videoHours", label: "Video hours", kind: "number" },
-          { key: "price", label: "Client price", kind: "money" },
-        ]}
-        extra={[
-          { label: "Photographer pay", value: (r) => fmtMoney(packageMath(r as never, live).photo) },
-          { label: "Video pay", value: (r) => fmtMoney(packageMath(r as never, live).video) },
-          { label: "We keep", value: (r) => <b>{fmtMoney(packageMath(r as never, live).keep)}</b> },
-          { label: "Margin", value: (r) => pct(packageMath(r as never, live).margin) },
-        ]}
-        wrapKey={(packages) => ({ part: "shoot", value: { ...live, packages } })} />
-      {shoot.note && <p className="note">{shoot.note}</p>}
     </div>
   );
 }
@@ -501,6 +457,45 @@ export function CommissionSetup({ assignments, people, clients, today }: {
           </form>
         </Modal>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pay rates in three sections. Each section edits its own rows; saving keeps the others.
+// ---------------------------------------------------------------------------
+
+const RATE_SECTIONS = [
+  { id: "team", title: "Referrals, renewals & upsells", blank: "Team referral", test: (c: string) => /^(team referral|renewal|upsell|retention)/i.test(c) },
+  { id: "sales", title: "Sales: setter & closer", blank: "Sales: ", test: (c: string) => /^sales/i.test(c) },
+  { id: "shoots", title: "Photography & videography", blank: "Photography", test: () => true },
+] as const;
+const RATE_COLS: Col[] = [
+  { key: "category", label: "Category", width: "11em" },
+  { key: "when", label: "When it happens", kind: "long" },
+  { key: "who", label: "Who earns it", width: "12em" },
+  { key: "pay", label: "Pay", width: "7em" },
+  { key: "how", label: "How it's figured", kind: "long" },
+  { key: "paidWhen", label: "When it's paid", kind: "long" },
+  { key: "note", label: "Source", kind: "long" },
+];
+
+export function GroupedRates({ rates, canEdit }: { rates: Record<string, unknown>[]; canEdit: boolean }) {
+  const sectionOf = (r: Record<string, unknown>) => RATE_SECTIONS.find((s) => s.test(String(r.category ?? "")))!.id;
+  return (
+    <div className="pay-rates" style={{ display: "grid", gap: 22 }}>
+      {RATE_SECTIONS.map((s) => (
+        <div key={s.id} style={{ display: "grid", gap: 10 }}>
+          <h3 className="pay-h3">{s.title}</h3>
+          <EditTable part="rates" canEdit={canEdit} addLabel="Add a rate" rows={rates.filter((r) => sectionOf(r) === s.id)}
+            blank={{ category: s.blank, when: "", who: "", pay: "", how: "", paidWhen: "", note: "" }} cols={RATE_COLS}
+            wrapKey={(edited) => ({
+              part: "rates",
+              // Keep the sections in order: this one's edits in place of its old rows.
+              value: RATE_SECTIONS.flatMap((x) => (x.id === s.id ? edited : rates.filter((r) => sectionOf(r) === x.id))),
+            })} />
+        </div>
+      ))}
     </div>
   );
 }
