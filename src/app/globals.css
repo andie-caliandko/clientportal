@@ -2198,3 +2198,28 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .eg-plat { font-family: var(--label); font-size: .62rem; font-weight: 600; letter-spacing: .06em; padding: .15em .45em; border-radius: 5px; background: var(--primary); color: var(--bg); }
 .eg-platpick { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
 .eg-pick label.eg-platpick:has(input:checked) { background: var(--primary); color: var(--bg); border-color: var(--primary); }
+
+/* Pay & commission (CEO view) */
+.pay-scroll { overflow-x: auto; }
+.pay-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.pay-table th { text-align: left; font-family: var(--label); text-transform: uppercase; letter-spacing: .08em; font-size: .62rem; color: var(--ink-2); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pay-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.pay-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+.pay-table .nowrap { white-space: nowrap; }
+.pay-table td .input, .pay-table td .sel { min-width: 7em; font-size: .85rem; }
+.pay-table td textarea.input { min-width: 12em; }
+.pay-note { color: var(--ink-2); max-width: 22em; }
+.pay-kind { display: inline-block; padding: .1em .5em; border-radius: 6px; background: var(--surface-2); font-size: .78rem; white-space: nowrap; }
+.pay-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.pay-tile { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); }
+.pay-tile b { font-family: var(--serif); font-weight: 400; font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pay-calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+@media (max-width: 760px) { .pay-calc { grid-template-columns: minmax(0, 1fr); } }
+.pay-results { display: grid; gap: 6px; align-content: start; padding: 16px 18px; border-radius: 14px; background: var(--surface-2); }
+.pay-results h3, .pay-h3 { font-family: var(--label); text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; color: var(--ink-2); margin: 8px 0 2px; }
+.pay-results h3:first-child { margin-top: 0; }
+.pay-line { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 4px 0; }
+.pay-line b { font-variant-numeric: tabular-nums; }
+.pay-line.total { border-top: 1px solid var(--line); padding-top: 8px; }
+.pay-input-hi { background: color-mix(in srgb, var(--hi) 28%, var(--surface)); }
+.pay-share td:not(:first-child), .pay-share th:not(:first-child) { text-align: center; width: 9em; }

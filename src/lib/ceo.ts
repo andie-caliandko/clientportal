@@ -47,3 +47,15 @@ export function canSeeScorecards(agency: Pick<Agency, "owner_id"> & { scorecards
   if (agency.owner_id && agency.owner_id === userId) return true;
   return role === "admin" && (agency.scorecards_shared_with ?? []).includes(userId);
 }
+
+/** Pay & commission: the owner, plus any team members the owner adds. */
+export function canSeePay(agency: Pick<Agency, "owner_id"> & { pay_shared_with?: string[] | null }, userId: string) {
+  if (agency.owner_id && agency.owner_id === userId) return true;
+  return (agency.pay_shared_with ?? []).includes(userId);
+}
+
+/** Sees everyone's payouts and marks them paid: the owner, and anyone the owner picks. */
+export function canManagePay(agency: Pick<Agency, "owner_id"> & { pay_shared_with?: string[] | null; pay_managers?: string[] | null }, userId: string) {
+  if (agency.owner_id && agency.owner_id === userId) return true;
+  return canSeePay(agency, userId) && (agency.pay_managers ?? []).includes(userId);
+}

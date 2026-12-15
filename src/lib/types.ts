@@ -24,6 +24,9 @@ export type Agency = {
   /** Website and branding project timelines, by project. */
   /** Admins the owner shares team scorecards with. */
   scorecards_shared_with?: string[];
+  /** Team members the owner lets open Pay & commission, and those of them who see everyone's payouts. */
+  pay_shared_with?: string[];
+  pay_managers?: string[];
   project_tasks?: Record<string, { title: string; note?: string; days?: number; assignee?: string }[]>;
   plan: string;
   /** The agency owner (sees the CEO dashboard), and admins they've shared it with. */

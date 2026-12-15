@@ -5,7 +5,7 @@ import { signOut } from "../login/actions";
 import { TeamNav, ViewToggle } from "./TeamNav";
 import { MyPhoto } from "./TeamForms";
 import { RunningPill } from "./time/TimeForms";
-import { canSeeCeo, canSeeScorecards, isOwner } from "@/lib/ceo";
+import { canSeeCeo, canSeePay, canSeeScorecards, isOwner } from "@/lib/ceo";
 import { createClient } from "@/lib/supabase/server";
 import { Bell } from "../notifications/Bell";
 import { MenuToggle } from "../MenuToggle";
@@ -31,7 +31,7 @@ export default async function TeamLayout({ children, modal }: { children: React.
             <MenuToggle />
           </span>
         </div>
-        <TeamNav isAdmin={member.role === "admin"} isCreator={member.role === "creator"} showCeo={canSeeCeo(agency, member.user_id, member.role)} showTracker={isOwner(agency, member.user_id)} showScorecards={canSeeScorecards(agency, member.user_id, member.role)} ownerViews={isOwner(agency, member.user_id)} />
+        <TeamNav isAdmin={member.role === "admin"} isCreator={member.role === "creator"} showCeo={canSeeCeo(agency, member.user_id, member.role)} showTracker={isOwner(agency, member.user_id)} showScorecards={canSeeScorecards(agency, member.user_id, member.role)} showPay={canSeePay(agency, member.user_id)} ownerViews={isOwner(agency, member.user_id)} />
       </aside>
       <main className="main">
         {/* Today's date, and you in the top right, on every page whatever its length. */}

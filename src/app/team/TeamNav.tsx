@@ -31,13 +31,13 @@ export function ViewToggle() {
   );
 }
 
-export function TeamNav({ isAdmin, isCreator = false, showCeo = false, showTracker = false, showScorecards = false, ownerViews = false }: {
-  isAdmin: boolean; isCreator?: boolean; showCeo?: boolean; showTracker?: boolean; showScorecards?: boolean;
+export function TeamNav({ isAdmin, isCreator = false, showCeo = false, showTracker = false, showScorecards = false, showPay = false, ownerViews = false }: {
+  isAdmin: boolean; isCreator?: boolean; showCeo?: boolean; showTracker?: boolean; showScorecards?: boolean; showPay?: boolean;
   /** The owner: the menu follows the CEO view / Team view toggle. */
   ownerViews?: boolean;
 }) {
   const path = usePathname();
-  const ceoLinks = [...(showCeo ? [{ href: "/team/ceo", label: "CEO dashboard" }] : []), ...(showTracker ? [{ href: "/team/ceo/tracker", label: "Monthly close-out" }, { href: "/team/ceo/pricing", label: "Pricing" }] : []), ...(showScorecards ? [{ href: "/team/ceo/scorecards", label: "Team scorecards" }] : []), ...(showTracker ? [{ href: "/team/ceo/north-star", label: "North Star" }] : [])];
+  const ceoLinks = [...(showCeo ? [{ href: "/team/ceo", label: "CEO dashboard" }] : []), ...(showTracker ? [{ href: "/team/ceo/tracker", label: "Monthly close-out" }, { href: "/team/ceo/pricing", label: "Pricing" }] : []), ...(showScorecards ? [{ href: "/team/ceo/scorecards", label: "Team scorecards" }] : []), ...(showPay ? [{ href: "/team/ceo/pay", label: "Pay & commission" }] : []), ...(showTracker ? [{ href: "/team/ceo/north-star", label: "North Star" }] : [])];
   const links = (ownerViews ? (ceoView(path) ? ceoLinks : LINKS) : [...ceoLinks, ...LINKS])
     .filter((l) => (isAdmin || !("adminOnly" in l && l.adminOnly)) && !(isCreator && "hideForCreators" in l && l.hideForCreators));
   // The most specific link that matches is the current page (so the tracker doesn't also light up the dashboard).
