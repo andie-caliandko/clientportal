@@ -66,7 +66,8 @@ export function QuoteBuilder({ catalog, clients, initial, settings, fromSaved = 
       label: posting?.label ?? displayName(o.name),
       includes: posting?.includes ?? o.items.map((i) => i.label).filter(Boolean),
       ...(autoFor ? { autoFor } : {}),
-      ...(o.unit === "hour" ? { unit: "hour" as const, qty: 1 } : {}),
+      ...(o.unit === "hour" ? { unit: "hour" as const, qty: o.baseHours ?? 1 } : {}),
+      ...(o.unit === "hour" && o.baseHours ? { baseHours: o.baseHours, extraHour: o.extraHour ?? 0 } : {}),
     };
   };
   const toggle = (o: Offer) => {
@@ -107,7 +108,8 @@ export function QuoteBuilder({ catalog, clients, initial, settings, fromSaved = 
   /** Set the hours on an hourly option: 0 takes it off the quote. */
   const setHours = (o: Offer, hours: number) => {
     const have = picks.find((p) => p.offerId === o.id);
-    if (hours <= 0) return setPicks(picks.filter((p) => p.offerId !== o.id));
+    // A package of hours can't go below its base: one less takes it off the quote.
+    if (hours <= 0 || (o.baseHours && hours < o.baseHours)) return setPicks(picks.filter((p) => p.offerId !== o.id));
     if (have) return setPicks(picks.map((p) => (p.offerId === o.id ? { ...p, qty: hours } : p)));
     setPicks([...picks, { ...makePick(o, pkg), qty: hours }]);
   };
@@ -151,20 +153,21 @@ export function QuoteBuilder({ catalog, clients, initial, settings, fromSaved = 
                             const price = priceOf(o);
                             const included = groupOf(o) === "posting" && !!pkg?.postsPerWeek && price === 0;
                             return <span className={price === null ? "qb-price unset" : "qb-price"}>
-                              {included ? `Included in ${displayName(pkg!.name)}` : groupOf(o) === "posting" && pkg?.postsPerWeek ? `${price! > 0 ? "+" : "−"}${money(Math.abs(price!))} / mo` : priceLabel(price, o.kind, o.unit)}
+                              {included ? `Included in ${displayName(pkg!.name)}` : groupOf(o) === "posting" && pkg?.postsPerWeek ? `${price! > 0 ? "+" : "−"}${money(Math.abs(price!))} / mo` : o.unit === "hour" && o.baseHours && price !== null ? `${money(price)} for ${o.baseHours} hours · ${money(o.extraHour ?? 0)} each extra hour` : priceLabel(price, o.kind, o.unit)}
                               {o.hourly && price !== null ? <small> · {o.items.reduce((n, i) => n + i.hours, 0)} hrs</small> : null}
                             </span>;
                           })()}
                         </span>
                       </button>
                       {o.unit === "hour" && (() => {
-                        const hrs = picks.find((p) => p.offerId === o.id)?.qty ?? 0;
+                        const pick = picks.find((p) => p.offerId === o.id);
+                        const hrs = pick?.qty ?? 0;
                         return (
                           <span className="qb-card-hours">
                             <button type="button" aria-label={`One less hour of ${displayName(o.name)}`} disabled={!hrs} onClick={() => setHours(o, hrs - 1)}>−</button>
                             <b aria-live="polite">{hrs} hr{hrs === 1 ? "" : "s"}</b>
-                            <button type="button" aria-label={`One more hour of ${displayName(o.name)}`} onClick={() => setHours(o, hrs + 1)}>+</button>
-                            {hrs > 0 && <small>{money(hrs * (o.price ?? 0))}</small>}
+                            <button type="button" aria-label={`One more hour of ${displayName(o.name)}`} onClick={() => setHours(o, hrs ? hrs + 1 : o.baseHours ?? 1)}>+</button>
+                            {pick && <small>{money(pickTotal(pick))}</small>}
                           </span>
                         );
                       })()}
@@ -222,7 +225,7 @@ export function QuoteBuilder({ catalog, clients, initial, settings, fromSaved = 
                           {p.cadence && <small className="note"> · {p.cadence === "quarter" ? "every 3 months" : "twice a year"}</small>}
                           {p.unit === "hour" && (
                             <span className="qb-qty">
-                              <button type="button" aria-label={`One less hour of ${p.label}`} disabled={(p.qty ?? 1) <= 1} onClick={() => setPicks(picks.map((x) => (x.id === p.id ? { ...x, qty: Math.max(1, (x.qty ?? 1) - 1) } : x)))}>−</button>
+                              <button type="button" aria-label={`One less hour of ${p.label}`} disabled={(p.qty ?? 1) <= (p.baseHours ?? 1)} onClick={() => setPicks(picks.map((x) => (x.id === p.id ? { ...x, qty: Math.max(x.baseHours ?? 1, (x.qty ?? 1) - 1) } : x)))}>−</button>
                               <b>{p.qty ?? 1} hr{(p.qty ?? 1) === 1 ? "" : "s"}</b>
                               <button type="button" aria-label={`One more hour of ${p.label}`} onClick={() => setPicks(picks.map((x) => (x.id === p.id ? { ...x, qty: (x.qty ?? 1) + 1 } : x)))}>+</button>
                               <small>= {money(pickTotal(p))}</small>
@@ -343,6 +346,12 @@ function MenuEditor({ initial, settings, onClose, onSaved }: { initial: Offer[];
                   )}
                   {g.id === "photo" && (
                     <label className="qb-check"><input type="checkbox" checked={o.unit === "hour"} onChange={(e) => edit(o.id, { unit: e.target.checked ? "hour" : undefined })} /> Price is per hour (quote picks how many)</label>
+                  )}
+                  {g.id === "photo" && o.unit === "hour" && (
+                    <>
+                      <label className="qb-check">Price covers <input className="input qb-ppw" inputMode="numeric" aria-label={`${o.name} base hours`} value={o.baseHours ?? ""} placeholder="1" onChange={(e) => edit(o.id, { baseHours: e.target.value === "" ? undefined : Number(e.target.value.replace(/[^0-9.]/g, "")) || undefined })} /> hours</label>
+                      {!!o.baseHours && <label className="qb-check">Each extra hour $<input className="input qb-ppw" inputMode="decimal" aria-label={`${o.name} extra hour price`} value={o.extraHour ?? ""} onChange={(e) => edit(o.id, { extraHour: e.target.value === "" ? undefined : Number(e.target.value.replace(/[^0-9.]/g, "")) })} /></label>}
+                    </>
                   )}
                   {(g.id === "package" || g.id === "posting") && (
                     <label className="qb-check">Posts a week <input className="input qb-ppw" inputMode="numeric" value={o.postsPerWeek ?? ""} onChange={(e) => edit(o.id, { postsPerWeek: e.target.value === "" ? undefined : Number(e.target.value.replace(/[^0-9]/g, "")) })} /></label>

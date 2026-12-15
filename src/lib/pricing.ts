@@ -26,6 +26,9 @@ export type Offer = {
   requires?: string[];
   /** Sold by the hour, so a quote can add as many hours as needed (the price is per hour). */
   unit?: "hour";
+  /** A package of hours: `price` covers this many hours, and each hour past it costs `extraHour`. */
+  baseHours?: number;
+  extraHour?: number;
 };
 
 /** The quote builder's menu sections. "one": pick one (or none); "many": add any. */
@@ -60,14 +63,19 @@ export type QuotePick = {
   autoFor?: string;
   /** Sold by the hour: how many hours (the price is per hour). */
   unit?: "hour"; qty?: number;
+  /** A package of hours: `price` covers `baseHours`, each hour past it costs `extraHour`. */
+  baseHours?: number; extraHour?: number;
   /** Charged again with each quarterly or twice-yearly shoot (like a production fee). */
   cadence?: "quarter" | "half";
 };
 
 export const CADENCE_LABEL = { quarter: "every 3 months", half: "twice a year" } as const;
 
-/** What a pick adds up to: its price, times the hours when it's sold by the hour. */
-export const pickTotal = (p: Pick<QuotePick, "price" | "qty">) => (p.price ?? 0) * (p.qty ?? 1);
+/** What a pick adds up to: its price, times the hours when it's sold by the hour (or its base price plus extra hours). */
+export const pickTotal = (p: Pick<QuotePick, "price" | "qty" | "baseHours" | "extraHour">) =>
+  p.baseHours
+    ? (p.price ?? 0) + Math.max(0, (p.qty ?? p.baseHours) - p.baseHours) * (p.extraHour ?? 0)
+    : (p.price ?? 0) * (p.qty ?? 1);
 
 /** A built quote's monthly and one-time totals. A pick with no price yet counts as $0 and is flagged. */
 export function quoteTotals(picks: QuotePick[]) {
@@ -268,6 +276,8 @@ export function cleanOffers(v: unknown): Offer[] | null {
       ...(x.hourly === true ? { hourly: true } : {}),
       ...(num(x.postsPerWeek, 50) !== undefined && x.postsPerWeek !== null && x.postsPerWeek !== "" ? { postsPerWeek: num(x.postsPerWeek, 50) } : {}),
       ...(x.unit === "hour" ? { unit: "hour" as const } : {}),
+      ...(num(x.baseHours, 24) ? { baseHours: num(x.baseHours, 24) } : {}),
+      ...(num(x.extraHour) !== undefined && x.extraHour !== null && x.extraHour !== "" ? { extraHour: num(x.extraHour) } : {}),
       ...(Array.isArray(x.requires) ? { requires: x.requires.filter((r): r is string => typeof r === "string").slice(0, 10).map((r) => r.slice(0, 40)) } : {}),
     };
   });
@@ -300,6 +310,7 @@ export function cleanQuote(v: unknown): Quote | null {
         ...(typeof x.autoFor === "string" ? { autoFor: str(x.autoFor, 40) } : {}),
         ...(x.cadence === "quarter" || x.cadence === "half" ? { cadence: x.cadence as "quarter" | "half" } : {}),
         ...(x.unit === "hour" ? { unit: "hour" as const, qty: Math.max(1, Math.min(100, Math.round(num(x.qty, 100) ?? 1))) } : {}),
+        ...(num(x.baseHours, 24) ? { baseHours: num(x.baseHours, 24), extraHour: num(x.extraHour) ?? 0 } : {}),
         ...(Array.isArray(x.includes) ? { includes: x.includes.slice(0, 40).map((i) => str(i, 200)).filter(Boolean) } : {}),
       };
     });
