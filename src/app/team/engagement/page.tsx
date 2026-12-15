@@ -42,7 +42,7 @@ export default async function EngagementPage({ searchParams }: { searchParams: P
   const ids = accounts.map((c) => c.id);
   const [{ data: rows }, { data: teamRows }] = ids.length
     ? await Promise.all([
-        supabase.from("engagement_logs").select("client_id, day, actions, links, note, logged_by").in("client_id", ids).gte("day", days[0]).lte("day", days[days.length - 1]),
+        supabase.from("engagement_logs").select("client_id, day, platforms, actions, links, note, logged_by").in("client_id", ids).gte("day", days[0]).lte("day", days[days.length - 1]),
         supabase.from("client_team").select("client_id, user_id").in("client_id", ids),
       ])
     : [{ data: [] as { client_id: string; day: string; actions: string[]; links: string[]; note: string | null; logged_by: string | null }[] }, { data: [] as { client_id: string; user_id: string }[] }];

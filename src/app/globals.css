@@ -2193,3 +2193,8 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .evcal-when { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: .85rem; }
 @media (max-width: 520px) { .evcal-up li { grid-template-columns: 1fr; gap: 0; } }
 @media (prefers-reduced-motion: reduce) { .evcal-day { transition: none; } }
+
+/* Engagement: which platform a day was logged on */
+.eg-plat { font-family: var(--label); font-size: .62rem; font-weight: 600; letter-spacing: .06em; padding: .15em .45em; border-radius: 5px; background: var(--primary); color: var(--bg); }
+.eg-platpick { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+.eg-pick label.eg-platpick:has(input:checked) { background: var(--primary); color: var(--bg); border-color: var(--primary); }

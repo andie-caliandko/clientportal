@@ -2,10 +2,10 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { Modal } from "@/app/Modal";
-import { ACTION_CLASS, ENGAGEMENT_ACTIONS } from "@/lib/engagement";
+import { ACTION_CLASS, DEFAULT_PLATFORM, ENGAGEMENT_ACTIONS, ENGAGEMENT_PLATFORMS, PLATFORM_SHORT } from "@/lib/engagement";
 import { saveEngagement } from "./actions";
 
-export type EngagementEntry = { actions: string[]; links: string[]; note: string | null; logged_by?: string | null };
+export type EngagementEntry = { platforms?: string[]; actions: string[]; links: string[]; note: string | null; logged_by?: string | null };
 type Person = { user_id: string; display_name: string };
 
 /** One account on one day: shows what was done; click to log or change it. */
@@ -32,7 +32,8 @@ export function EngagementCell({ clientId, clientName, day, dayLabel, entry, can
   return (
     <>
       <button type="button" className={`eg-cell ${has ? "" : "empty"}`} onClick={() => setOpen(true)}
-        aria-label={`${clientName}, ${dayLabel}${has ? `: ${entry!.actions.join(", ")}` : ", nothing logged"}`}>
+        aria-label={`${clientName}, ${dayLabel}${has ? `: ${[...(entry!.platforms ?? []), ...entry!.actions].join(", ")}` : ", nothing logged"}`}>
+        {has && entry!.platforms?.map((p) => <span key={p} className="eg-plat" title={p}>{PLATFORM_SHORT[p] ?? p}</span>)}
         {entry?.actions.map((a) => <span key={a} className={`eg-tag ${ACTION_CLASS[a] ?? ""}`}>{a}</span>)}
         {!!entry?.links.length && <span className="eg-links">{entry.links.length} link{entry.links.length === 1 ? "" : "s"}</span>}
         {!!entry?.note && !entry.actions.length && <span className="eg-links">Note</span>}
@@ -45,6 +46,14 @@ export function EngagementCell({ clientId, clientName, day, dayLabel, entry, can
             <form action={action} style={{ display: "grid", gap: 14 }}>
               <input type="hidden" name="client" value={clientId} />
               <input type="hidden" name="day" value={day} />
+              <fieldset className="eg-pick">
+                <legend className="note">Platform</legend>
+                {ENGAGEMENT_PLATFORMS.map((p) => (
+                  <label key={p} className="eg-tag eg-platpick">
+                    <input type="checkbox" name="platform" value={p} defaultChecked={entry?.platforms?.length ? entry.platforms.includes(p) : p === DEFAULT_PLATFORM} /> {p}
+                  </label>
+                ))}
+              </fieldset>
               <fieldset className="eg-pick">
                 <legend className="note">What did you do?</legend>
                 {ENGAGEMENT_ACTIONS.map((a) => (
@@ -72,7 +81,7 @@ export function EngagementCell({ clientId, clientName, day, dayLabel, entry, can
             <div style={{ display: "grid", gap: 12 }}>
               {has ? (
                 <>
-                  <div className="eg-pick">{entry!.actions.map((a) => <span key={a} className={`eg-tag ${ACTION_CLASS[a] ?? ""}`}>{a}</span>)}</div>
+                  <div className="eg-pick">{entry!.platforms?.map((p) => <span key={p} className="eg-tag eg-platpick">{p}</span>)}{entry!.actions.map((a) => <span key={a} className={`eg-tag ${ACTION_CLASS[a] ?? ""}`}>{a}</span>)}</div>
                   {entry!.links.length > 0 && <ul className="list">{entry!.links.map((l) => <li key={l}><a href={l} target="_blank" rel="noreferrer">{l}</a></li>)}</ul>}
                   {entry!.note && <p>{entry!.note}</p>}
                   {byName && <p className="note">Logged by {byName}</p>}

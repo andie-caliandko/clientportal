@@ -112,7 +112,7 @@ export function PaidToggle({ clientId, clientName, month, paid, amount, project 
             const amt = Number(String(f.get("amount") ?? "").replace(/[$,\s]/g, ""));
             const cover = upfront ? Number(f.get("cover")) || 1 : 1;
             startTransition(async () => {
-              const r = await setInvoicePaid(clientId, month, true, Number.isFinite(amt) && amt > 0 ? amt : null, String(f.get("date") ?? ""), cover);
+              const r = await setInvoicePaid(clientId, month, true, Number.isFinite(amt) && amt > 0 ? amt : null, String(f.get("date") ?? ""), cover, project ? undefined : String(f.get("for") ?? "") || month);
               if (r.error) return setError(r.error);
               setOpen(false);
               router.refresh();
@@ -120,9 +120,14 @@ export function PaidToggle({ clientId, clientName, month, paid, amount, project 
           }}>
             <div className="row top">
               <div className="field"><label htmlFor="pd-date">Date paid</label><input className="input" id="pd-date" name="date" type="date" defaultValue={defaultDate} required />
-                <span className="note">It counts toward the month of this date{project ? " only, and shows as paid from then on" : ""}.</span></div>
+                <span className="note">{project ? "It counts toward the month of this date only, and shows as paid from then on." : "Any date works, even before or after the month it's for."}</span></div>
               <div className="field"><label htmlFor="pd-amt">Amount</label><input className="input" id="pd-amt" name="amount" inputMode="decimal" defaultValue={amount ?? ""} placeholder="2500" /></div>
             </div>
+            {!project && (
+              <div className="field" style={{ maxWidth: 260 }}><label htmlFor="pd-for">{upfront ? "First month it covers" : "Month it's for"}</label>
+                <input className="input" id="pd-for" name="for" type="month" defaultValue={month} required />
+                <span className="note">It counts toward this month, whatever the date paid.</span></div>
+            )}
             {!project && (
               <div style={{ display: "grid", gap: 8 }}>
                 <label className="row" style={{ alignItems: "center", gap: 8 }}>
@@ -131,7 +136,7 @@ export function PaidToggle({ clientId, clientName, month, paid, amount, project 
                 {upfront && (
                   <div className="field" style={{ maxWidth: 260 }}><label htmlFor="pd-cover">How many months it covers</label>
                     <input className="input" id="pd-cover" name="cover" type="number" min={2} max={36} defaultValue={Math.max(2, monthsLeft ?? 6)} />
-                    <span className="note">Put the full amount above. It counts in the month of the payment date; the months after show as Covered and add $0.</span></div>
+                    <span className="note">Put the full amount above. It counts in the first month it covers; the months after show as Covered and add $0.</span></div>
                 )}
               </div>
             )}

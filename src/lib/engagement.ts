@@ -23,3 +23,9 @@ export function monthDays(month: string) {
   const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
 }
+
+/** Platforms engagement can be logged on. Instagram is picked by default. */
+export const ENGAGEMENT_PLATFORMS = ["Instagram", "Facebook", "LinkedIn", "TikTok", "Pinterest"] as const;
+export const DEFAULT_PLATFORM = "Instagram";
+/** Short labels for the month grid. */
+export const PLATFORM_SHORT: Record<string, string> = { Instagram: "IG", Facebook: "FB", LinkedIn: "LI", TikTok: "TT", Pinterest: "PIN" };

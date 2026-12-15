@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ENGAGEMENT_ACTIONS, parseLinks } from "@/lib/engagement";
+import { ENGAGEMENT_ACTIONS, ENGAGEMENT_PLATFORMS, parseLinks } from "@/lib/engagement";
 import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,14 +15,17 @@ export async function saveEngagement(_: Result, form: FormData): Promise<Result>
   const day = String(form.get("day") ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick a day." };
   const actions = form.getAll("action").map(String).filter((a) => (ENGAGEMENT_ACTIONS as readonly string[]).includes(a));
+  const platforms = form.getAll("platform").map(String).filter((p) => (ENGAGEMENT_PLATFORMS as readonly string[]).includes(p));
   const links = parseLinks(String(form.get("links") ?? ""));
   const note = String(form.get("note") ?? "").trim() || null;
   const supabase = await createClient();
   if (!actions.length && !links.length && !note) {
     await supabase.from("engagement_logs").delete().eq("client_id", clientId).eq("day", day);
+  } else if (!platforms.length) {
+    return { error: "Pick the platform you engaged on." };
   } else {
     const { error } = await supabase.from("engagement_logs").upsert(
-      { agency_id: v.agency.id, client_id: clientId, day, actions, links, note, // Whoever saves it is who logged it.
+      { agency_id: v.agency.id, client_id: clientId, day, platforms, actions, links, note, // Whoever saves it is who logged it.
         logged_by: v.userId, updated_at: new Date().toISOString() },
       { onConflict: "client_id,day" },
     );

@@ -60,16 +60,18 @@ export async function saveBilling(_: Result, form: FormData): Promise<Result> {
 }
 
 /**
- * Mark an invoice paid by hand, on the date it was paid. The payment counts for
- * the month of that date (paid Sep 28 → September), so it never lands in the
- * wrong month. Or mark a month unpaid again.
+ * Mark an invoice paid by hand, on the date it was paid. A retainer payment counts
+ * for the month it covers (`forMonth`), even when it was paid early or late (paid
+ * Nov 30 for December → December). Without `forMonth` (project payments) it counts
+ * for the month of the date. Or mark a month unpaid again.
  */
-export async function setInvoicePaid(clientId: string, month: string, paid: boolean, amount: number | null, paidOn?: string, coverMonths = 1): Promise<Result> {
+export async function setInvoicePaid(clientId: string, month: string, paid: boolean, amount: number | null, paidOn?: string, coverMonths = 1, forMonth?: string): Promise<Result> {
+  const covers = forMonth && /^\d{4}-\d{2}$/.test(forMonth) ? forMonth : null;
   const v = await requireCeo();
-  // Paid in full upfront: the payment counts in its own month; the rest of the stretch is covered at $0.
+  // Paid in full upfront: the payment counts in the first month it covers; the rest of the stretch is covered at $0.
   if (paid && coverMonths > 1 && paidOn && /^\d{4}-\d{2}-\d{2}$/.test(paidOn)) {
     const months = Math.min(36, Math.floor(coverMonths));
-    const first = paidOn.slice(0, 7);
+    const first = covers ?? paidOn.slice(0, 7);
     const label = new Date(`${paidOn}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
     const now = new Date().toISOString();
     const rows = Array.from({ length: months }, (_, k) => {
@@ -88,11 +90,11 @@ export async function setInvoicePaid(clientId: string, month: string, paid: bool
   }
   if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Pick a month." };
   if (paid && paidOn && !/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return { error: "Pick the date it was paid." };
-  const forMonth = paid && paidOn ? paidOn.slice(0, 7) : month;
+  const target = !paid ? month : covers ?? (paidOn ? paidOn.slice(0, 7) : month);
   const supabase = await createClient();
   const { error } = await supabase.from("client_invoices").upsert(
     {
-      agency_id: v.agency.id, client_id: clientId, month: monthKeyDate(forMonth), amount,
+      agency_id: v.agency.id, client_id: clientId, month: monthKeyDate(target), amount,
       status: paid ? "paid" : "unpaid", paid_at: paid ? (paidOn ? `${paidOn}T12:00:00Z` : new Date().toISOString()) : null,
       source: "manual", updated_at: new Date().toISOString(),
     },
@@ -100,7 +102,7 @@ export async function setInvoicePaid(clientId: string, month: string, paid: bool
   );
   if (error) return { error: "That couldn't be saved." };
   revalidatePath("/team/ceo", "layout");
-  return { ok: paid ? `Marked paid for ${new Date(`${forMonth}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" })}.` : "Marked unpaid." };
+  return { ok: paid ? `Marked paid for ${new Date(`${target}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" })}.` : "Marked unpaid." };
 }
 
 /** The owner chooses which admins can open the CEO dashboard. */
