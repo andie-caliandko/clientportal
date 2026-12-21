@@ -88,9 +88,9 @@ export function weeksOf(month: string) {
 export const weekLabel = (w: { start: string; end: string }) =>
   w.start.slice(0, 7) === w.end.slice(0, 7) ? `${md(w.start)}–${Number(w.end.slice(8))}` : `${md(w.start)}–${md(w.end)}`;
 
-/** Quarter planning happens at the strategy call in the first month of the quarter before (January plans Q2). */
+/** Quarter planning happens in week 4 of the quarter before's last month, before the next strategy call (March plans Q2). */
 export function quarterPlanningMonth(q: string) {
-  return addMonths(quarterStart(q), -3);
+  return addMonths(quarterStart(q), -1);
 }
 
 /**
@@ -118,19 +118,18 @@ export function stageFor(offset: number, thisMonth?: string) {
 export function planningRhythm(thisMonth: string) {
   const w = weeksOf(thisMonth);
   const n = (k: number) => monthLabel(addMonths(thisMonth, k)).name;
-  const nextQ = quarterOf(addMonths(quarterStart(quarterOf(thisMonth)), 3));
-  // The next quarter-planning call: the first month of a quarter, this month or later.
-  const firstOfQuarter = monthsBetween(quarterStart(quarterOf(thisMonth)), thisMonth) === 0 ? thisMonth : quarterStart(nextQ);
-  const plansFor = quarterOf(addMonths(firstOfQuarter, 3));
-  const qPlan = firstOfQuarter === thisMonth;
+  // This quarter's last month plans the next quarter.
+  const lastOfQuarter = addMonths(quarterStart(quarterOf(thisMonth)), 2);
+  const plansFor = quarterOf(addMonths(lastOfQuarter, 1));
+  const qPlan = lastOfQuarter === thisMonth;
   return {
     weeks: [
-      { week: 1, when: weekLabel(w[0]), title: "Strategy call", text: `Review ${n(-1)}. Lock ${n(2)}, shape ${n(3)}, bring ideas for ${n(4)}.${qPlan ? ` Quarter planning for ${quarterName(plansFor)}.` : ""}` },
+      { week: 1, when: weekLabel(w[0]), title: "Strategy call", text: `Review ${n(-1)}. Lock ${n(2)}, shape ${n(3)}, bring ideas for ${n(4)}.` },
       { week: 2, when: weekLabel(w[1]), title: "Build", text: `Build ${n(1)}'s content. Make the tasks for ${n(2)}'s plans.` },
       { week: 3, when: weekLabel(w[2]), title: "Send", text: `${n(1)}'s content calendar to the client, with 48 hours for changes.` },
-      { week: 4, when: weekLabel(w[3]), title: "Report", text: `Analytics report, and send the "on our radar" note.` },
+      { week: 4, when: weekLabel(w[3]), title: "Report", text: `Analytics report, and send the "on our radar" note.${qPlan ? ` Quarter planning: ${quarterName(plansFor)}'s theme and 3 big ideas.` : ""}` },
     ],
-    quarter: { quarter: plansFor, month: firstOfQuarter, when: weekLabel(weeksOf(firstOfQuarter)[0]), isThisMonth: firstOfQuarter === thisMonth },
+    quarter: { quarter: plansFor, month: lastOfQuarter, when: weekLabel(weeksOf(lastOfQuarter)[3]), isThisMonth: qPlan },
     /** Which week (1–4) today is in, or 0 before this month's first Monday. */
     weekOf: (today: string) => w.findIndex((x) => today >= x.start && today <= x.end) + 1,
   };

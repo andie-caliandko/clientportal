@@ -3,6 +3,8 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { Modal } from "@/app/Modal";
 import { replyAsTeam } from "@/app/team/actions";
+import { EventCalendar } from "@/app/events/EventCalendar";
+import type { ClientEvent } from "@/lib/events";
 import { saveQuarter, savePlan } from "./actions";
 import { KIND_LABEL, STATUS_LABEL, type Plan, type PlanKind, type PlanStatus, type Quarter } from "@/lib/planning";
 
@@ -149,6 +151,25 @@ export function RadarNoteButton({ clientId, draft, to }: { clientId: string; dra
               <button type="button" className="btn sm line" onClick={() => setBody(draft)}>Start over</button>
               <button type="button" className="btn" disabled={pending || !body.trim()} onClick={send}>{pending ? "Sending…" : "Send"}</button>
             </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/** "+ Event" on a month: the client's event calendar in a pop-up, opened on that month. */
+export function EventButton({ clientId, clientName, events, today, month }: { clientId: string; clientName: string; events: ClientEvent[]; today: string; month: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="pb-add" onClick={() => setOpen(true)}>+ Event</button>
+      {open && (
+        <Modal title={`${clientName} events`} onClose={() => setOpen(false)} wide>
+          <div className="panel">
+            <h2>{clientName} events</h2>
+            <p className="note">Click a day to add an event. It shows on the planning board and in their portal.</p>
+            <EventCalendar clientId={clientId} events={events} today={today} canEdit who="their" startMonth={month} />
           </div>
         </Modal>
       )}

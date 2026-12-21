@@ -28,7 +28,7 @@ function weeksOf(month: Date) {
  * A month calendar a client fills in with what's going on (a launch, a trip, an open house).
  * Click a day to add, click an event to change it, drag an event to another day to move it.
  */
-export function EventCalendar({ clientId, events, today, canEdit, who }: {
+export function EventCalendar({ clientId, events, today, canEdit, who, startMonth }: {
   clientId: string;
   events: ClientEvent[];
   /** YYYY-MM-DD in the agency's time zone. */
@@ -36,9 +36,11 @@ export function EventCalendar({ clientId, events, today, canEdit, who }: {
   canEdit: boolean;
   /** How the upcoming list talks about whose events these are, e.g. "your" or "their". */
   who: "your" | "their";
+  /** Month to open on (yyyy-mm-01); today's month if not given. */
+  startMonth?: string;
 }) {
   const router = useRouter();
-  const [month, setMonth] = useState(() => new Date(`${today.slice(0, 7)}-01T00:00:00Z`));
+  const [month, setMonth] = useState(() => new Date(`${(startMonth ?? today).slice(0, 7)}-01T00:00:00Z`));
   const [list, setList] = useState(events);
   useEffect(() => setList(events), [events]);
   const [editing, setEditing] = useState<ClientEvent | { date: string } | null>(null);

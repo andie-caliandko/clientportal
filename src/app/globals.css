@@ -2288,8 +2288,9 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .pb-big { background: var(--bg); border-radius: 14px; padding: 14px 16px; display: grid; gap: 4px; }
 .pb-big b { font-family: var(--serif); font-weight: 400; font-size: 1.25rem; color: var(--head); line-height: 1.15; }
 .pb-big span { color: var(--ink-2); font-size: .8rem; }
-.pb-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.pb-col { padding: 18px; display: grid; gap: 10px; align-content: start; }
+.pb-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.pb-col { padding: 18px; display: flex; flex-direction: column; gap: 10px; min-height: 320px; }
+.pb-col > .pb-adds, .pb-col > .pb-add { margin-top: auto; }
 .pb-col.past { background: transparent; }
 .pb-st { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pb-st > b { font-family: var(--label); font-weight: 500; font-size: .68rem; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }

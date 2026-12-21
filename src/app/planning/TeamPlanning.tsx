@@ -8,7 +8,7 @@ import {
   addMonths, KIND_LABEL, monthFlag, monthLabel, monthOf, monthsBetween, planningRhythm, quarterName, quarterOf, quarterPlanningMonth,
   quarterStart, radarNote, rangeLabel, stageFor, STATUS_LABEL, weekLabel, weeksOf, type Plan, type Quarter,
 } from "@/lib/planning";
-import { PlanButton, QuarterButton, RadarNoteButton } from "./PlanningForms";
+import { EventButton, PlanButton, QuarterButton, RadarNoteButton } from "./PlanningForms";
 import { deletePlan, quickPlan } from "./actions";
 
 const shortDay = (iso: string, tz: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" });
@@ -83,7 +83,7 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
           {week > 0
             ? <><b>This week:</b> {rhythmNow.weeks[week - 1].text}</>
             : <><b>Next:</b> strategy call, week of {rhythmNow.weeks[0].when}.</>}
-          {rhythmNow.quarter.isThisMonth && week <= 1 && <> Quarter planning for {quarterName(rhythmNow.quarter.quarter)} at this month&apos;s call.</>}
+          {rhythmNow.quarter.isThisMonth && week > 0 && week < 4 && <> Quarter planning for {quarterName(rhythmNow.quarter.quarter)} is week 4 ({rhythmNow.quarter.when}).</>}
         </span>
         <span className="pb-bar-act">
           {attention.map(({ m, f }) => (
@@ -115,7 +115,7 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
           <h3>{quarter?.theme ?? "No theme yet"}</h3>
           <p className="note">{quarter?.summary ?? "Set the theme and 3 big ideas at quarter planning."}</p>
           <p className={`pb-due ${!quarter?.theme && monthsBetween(thisMonth, quarterPlanningMonth(q)) < 0 ? "late" : ""}`}>
-            Quarter planning: {monthLabel(quarterPlanningMonth(q)).name} strategy call ({weekLabel(weeksOf(quarterPlanningMonth(q))[0])})
+            Quarter planning: week 4 of {monthLabel(quarterPlanningMonth(q)).name} ({weekLabel(weeksOf(quarterPlanningMonth(q))[3])}), before the {monthLabel(quarterStart(q)).name} strategy call
           </p>
           {canEdit && <div style={{ marginTop: 10 }}><QuarterButton clientId={clientId} quarter={q} name={quarterName(q)} data={quarter} /></div>}
         </div>
@@ -218,7 +218,7 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
               {canEdit && off >= 0 && (
                 <div className="pb-adds">
                   <PlanButton clientId={clientId} month={m} months={monthChoices} people={team} label="+ Plan" className="pb-add" />
-                  <Link className="pb-add" href={`/team/clients/${clientId}#events`}>+ Event</Link>
+                  <EventButton clientId={clientId} clientName={clientName} events={events} today={today} month={m} />
                 </div>
               )}
             </section>
