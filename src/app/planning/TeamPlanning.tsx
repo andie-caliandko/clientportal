@@ -3,11 +3,10 @@ import { createClient } from "@/lib/supabase/server";
 import { NewTask, type TaskPeople } from "@/app/team/TeamForms";
 import { isClientFacing } from "@/lib/tasks";
 import { eventDay, type ClientEvent } from "@/lib/events";
-import { rhythmWeeksOf, type RhythmWeek } from "@/lib/rhythm";
 import type { Task } from "@/lib/types";
 import {
-  addMonths, CLIENT_STATUS, KIND_LABEL, monthFlag, monthLabel, monthOf, monthsBetween, quarterName, quarterOf, quarterStart,
-  radarNote, rangeLabel, stageFor, STATUS_LABEL, type Plan, type Quarter,
+  addMonths, KIND_LABEL, monthFlag, monthLabel, monthOf, monthsBetween, planningRhythm, quarterName, quarterOf, quarterPlanningMonth,
+  quarterStart, radarNote, rangeLabel, stageFor, STATUS_LABEL, weekLabel, weeksOf, type Plan, type Quarter,
 } from "@/lib/planning";
 import { PlanButton, QuarterButton, RadarNoteButton } from "./PlanningForms";
 import { deletePlan, quickPlan } from "./actions";
@@ -15,8 +14,8 @@ import { deletePlan, quickPlan } from "./actions";
 const shortDay = (iso: string, tz: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" });
 const dayOf = (iso: string, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso));
 
-/** The planning board on a client's page: quarter big ideas, then four months of plans, tasks, client to-dos, their events and our rhythm. */
-export async function TeamPlanning({ clientId, clientName, from, today, timeZone, canEdit, events, taskPeople, names, contacts, signOff, rhythm }: {
+/** The planning board on a client's page: quarter big ideas, then four months of plans, tasks, client to-dos, and their events, under this month's planning rhythm. */
+export async function TeamPlanning({ clientId, clientName, from, today, timeZone, canEdit, events, taskPeople, names, contacts, signOff }: {
   clientId: string;
   clientName: string;
   /** First month shown (yyyy-mm-01), from the page's ?from=. */
@@ -30,7 +29,6 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
   names: Map<string, string>;
   contacts: { user_id: string; display_name: string }[];
   signOff: string;
-  rhythm: RhythmWeek[];
 }) {
   const supabase = await createClient();
   const thisMonth = monthOf(today);
@@ -72,20 +70,42 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
     todos: openTodos.slice(0, 6).map((t) => ({ title: t.title, due: t.due_at ? shortDay(t.due_at, timeZone) : null })),
     signOff,
   });
+  const rhythmNow = planningRhythm(thisMonth);
+  const week = rhythmNow.weekOf(today);
   const attention = [1, 2, 3, 4]
     .map((i) => ({ m: addMonths(thisMonth, i), f: monthFlag(i, plans.filter((p) => p.month === addMonths(thisMonth, i))) }))
     .filter((x) => x.f && (x.f.tone === "warn" || x.f.tone === "crit"));
 
   return (
     <div className="pb">
-      <div className="pb-bar">
-        {attention.length ? attention.map(({ m, f }) => (
-          <span key={m} className={`pb-pill ${f!.tone}`}>{monthLabel(m).name}: {f!.text.toLowerCase()}</span>
-        )) : <span className="pb-pill ok">The next four months are in good shape</span>}
-        <span className="pb-bar-act">
-          {canEdit && <RadarNoteButton clientId={clientId} draft={draft} to={contacts.map((c) => c.display_name)} />}
-        </span>
-      </div>
+      <section className="pb-rhythm" aria-label="Planning rhythm">
+        <div className="pb-rhythm-head">
+          <div>
+            <p className="eyebrow">Planning rhythm · {monthLabel(thisMonth).name}</p>
+            <h2>We plan four months ahead</h2>
+          </div>
+          <span className="pb-bar-act">
+            {attention.map(({ m, f }) => (
+              <span key={m} className={`pb-pill ${f!.tone}`}>{monthLabel(m).name}: {f!.text.toLowerCase()}</span>
+            ))}
+            {canEdit && <RadarNoteButton clientId={clientId} draft={draft} to={contacts.map((c) => c.display_name)} />}
+          </span>
+        </div>
+        <ol className="pb-weeks">
+          {rhythmNow.weeks.map((w) => (
+            <li key={w.week} className={w.week === week ? "now" : w.week < week ? "past" : ""}>
+              <span className="pb-wk">Week {w.week} · {w.when}{w.week === week && <b> · this week</b>}</span>
+              <b>{w.title}</b>
+              <span>{w.text}</span>
+            </li>
+          ))}
+          <li className={`quarter ${rhythmNow.quarter.isThisMonth ? "now" : ""}`}>
+            <span className="pb-wk">Quarter planning · {rhythmNow.quarter.when}</span>
+            <b>{quarterName(rhythmNow.quarter.quarter)} big ideas</b>
+            <span>At the {monthLabel(rhythmNow.quarter.month).name} strategy call: the theme and 3 big ideas, before its first month gets shaped.</span>
+          </li>
+        </ol>
+      </section>
 
       <div className="pb-nav">
         <span className="pb-range">
@@ -105,9 +125,12 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
 
       <section className="pb-quarter" aria-label="Quarter big ideas">
         <div>
-          <p className="pb-eyebrow">{quarterName(q)} · big ideas</p>
+          <p className="eyebrow">{quarterName(q)} · big ideas</p>
           <h3>{quarter?.theme ?? "No theme yet"}</h3>
-          <p className="note">{quarter?.summary ?? "Set the theme and big ideas in quarter planning."}</p>
+          <p className="note">{quarter?.summary ?? "Set the theme and 3 big ideas at quarter planning."}</p>
+          <p className={`pb-due ${!quarter?.theme && monthsBetween(thisMonth, quarterPlanningMonth(q)) < 0 ? "late" : ""}`}>
+            Quarter planning: {monthLabel(quarterPlanningMonth(q)).name} strategy call ({weekLabel(weeksOf(quarterPlanningMonth(q))[0])})
+          </p>
           {canEdit && <div style={{ marginTop: 10 }}><QuarterButton clientId={clientId} quarter={q} name={quarterName(q)} data={quarter} /></div>}
         </div>
         <div className="pb-bigs">
@@ -124,12 +147,10 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
       <div className="pb-board">
         {months.map((m) => {
           const off = monthsBetween(thisMonth, m);
-          const stage = stageFor(off);
+          const stage = stageFor(off, thisMonth);
           const mine = plans.filter((p) => p.month === m);
           const flag = monthFlag(off, mine);
           const l = monthLabel(m);
-          const [y, mo] = m.split("-").map(Number);
-          const weeks = rhythmWeeksOf(y, mo);
           const evs = events.filter((e) => monthOf(e.event_date) === m);
           const todos = looseTodos.filter((t) => monthOf(dayOf(t.due_at!, timeZone)) === m);
           return (
@@ -137,6 +158,7 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
               <div className="pb-st"><b>{stage.team}</b>{flag && <span className={`pb-pill ${flag.tone}`}>{flag.text}</span>}</div>
               <h3>{l.name} <span>{l.year}</span></h3>
               <p className="pb-job">{stage.job}</p>
+              {stage.due && <p className="pb-due">{stage.due}</p>}
 
               {mine.map((p) => {
                 const pt = tasksOf(p.id);
@@ -205,15 +227,6 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
                 </Link>
               ))}
 
-              {rhythm.length > 0 && off >= 0 && (
-                <details className="pb-item due">
-                  <summary><span className="pb-k"><span>Our monthly rhythm</span></span></summary>
-                  {weeks.map((w) => {
-                    const r = rhythm.find((x) => x.week === w.week);
-                    return r ? <span key={w.week} className="pb-m">Week {w.week} · {eventDay(w.start).replace(/^\w+, /, "")}: {r.title}</span> : null;
-                  })}
-                </details>
-              )}
 
               {!mine.length && !todos.length && !evs.length && <p className="pb-job">{off >= 3 ? "Bring ideas they didn't ask for." : "Nothing here yet."}</p>}
               {canEdit && <PlanButton clientId={clientId} month={m} months={monthChoices} people={team} label={`+ Add to ${l.name}`} className="pb-add" />}
@@ -226,8 +239,7 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
         <span><i />Plan (click to open its tasks)</span>
         <span><i className="todo" />Client to-do</span>
         <span><i className="event" />Their event, from their Events page</span>
-        <span><i className="due" />Our monthly rhythm</span>
-        <span className="note">Shared plans show on {clientName}&apos;s Planning page as {Object.values(CLIENT_STATUS).join(", ").toLowerCase()}.</span>
+        <span className="note">Plans marked &ldquo;Shared&rdquo; show on {clientName}&apos;s Planning page.</span>
       </div>
       {/* Months outside the four shown, so nothing planned is out of sight. */}
       {(() => {

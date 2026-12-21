@@ -230,7 +230,7 @@ export default async function ClientDetail({
         <TeamPlanning clientId={client.id} clientName={client.name} from={sp.from} today={todayHere} timeZone={tz} canEdit={canEdit}
           events={(eventRows ?? []) as ClientEvent[]} taskPeople={taskPeople} names={names}
           contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name }))}
-          signOff={manager1 ?? member.display_name.split(" ")[0]} rhythm={agency.monthly_rhythm ?? []} />
+          signOff={manager1 ?? member.display_name.split(" ")[0]} />
       </section>
     );
   }

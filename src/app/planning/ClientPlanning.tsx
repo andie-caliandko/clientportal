@@ -4,7 +4,7 @@ import { eventDay, type ClientEvent } from "@/lib/events";
 import type { PortalCtx } from "@/app/portal/sections";
 import {
   addMonths, CLIENT_STATUS, KIND_LABEL, monthLabel, monthOf, monthsBetween, quarterName, quarterOf, quarterStart,
-  rangeLabel, stageFor, type Plan, type Quarter,
+  rangeLabel, stageFor, weekLabel, weeksOf, type Plan, type Quarter,
 } from "@/lib/planning";
 
 /** The client's Planning page: shared plans, their events and what's needed from them, four months at a time. */
@@ -44,7 +44,10 @@ export async function PlanningSection(ctx: PortalCtx) {
     <>
       <div className="page-head">
         <h1>What&apos;s coming up</h1>
-        <p>What {short} is planning for you over the next few months. The further out, the earlier the thinking: we shape it with you on each monthly call.</p>
+        <p>{short} plans four months ahead. Next month is set, the month after is being finalized, and further out are ideas we shape with you at each monthly strategy call.</p>
+        <p className="pb-due" style={{ maxWidth: "none" }}>
+          Your {monthLabel(addMonths(thisMonth, 1)).name} content calendar comes in week 3 of {monthLabel(thisMonth).name} ({weekLabel(weeksOf(thisMonth)[2])}). Next strategy call: week of {weekLabel(weeksOf(addMonths(thisMonth, 1))[0])}.
+        </p>
       </div>
 
       {todos.length > 0 && (
@@ -71,7 +74,7 @@ export async function PlanningSection(ctx: PortalCtx) {
       {(quarter?.theme || (quarter?.big_ideas ?? []).length > 0) && (
         <section className="pb-quarter" aria-label="This quarter">
           <div>
-            <p className="pb-eyebrow">{quarterName(q)} · our focus</p>
+            <p className="eyebrow">{quarterName(q)} · our focus</p>
             <h3>{quarter?.theme ?? "Big ideas"}</h3>
             {quarter?.summary && <p className="note">{quarter.summary}</p>}
           </div>
@@ -84,7 +87,7 @@ export async function PlanningSection(ctx: PortalCtx) {
       <div className="pb-board">
         {months.map((m) => {
           const off = monthsBetween(thisMonth, m);
-          const stage = stageFor(off);
+          const stage = stageFor(off, thisMonth);
           const l = monthLabel(m);
           const mine = plans.filter((p) => p.month === m);
           const evs = events.filter((e) => monthOf(e.event_date) === m);

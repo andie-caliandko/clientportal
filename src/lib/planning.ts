@@ -1,5 +1,7 @@
 /** Look-ahead planning: plans by month, quarter big ideas, and the "on our radar" note. */
 
+import { rhythmWeeksOf } from "./rhythm";
+
 export type PlanKind = "campaign" | "content" | "launch" | "shoot" | "other";
 export type PlanStatus = "idea" | "planning" | "confirmed";
 
@@ -73,15 +75,65 @@ export function rangeLabel(first: string, count = 4) {
   return `${a.name.slice(0, 3)}${a.year !== b.year ? ` ${a.year}` : ""} – ${b.name.slice(0, 3)} ${b.year}`;
 }
 
-/** Where a month sits in the planning cycle, from this month (offset 0). */
-export function stageFor(offset: number) {
-  if (offset < 0) return { team: "Done", job: "What ran, and how it did.", client: "Done" };
-  if (offset === 0) return { team: "This month", job: "Running now. Check it in step 2 of the call.", client: "Happening now" };
-  if (offset === 1) return { team: "Final · next month", job: "Should already be set.", client: "All set" };
-  if (offset === 2) return { team: "Lock · 2 months out", job: "Confirm or push before the 21st.", client: "Finalizing now" };
-  if (offset === 3) return { team: "Shape · 3 months out", job: "Pick the angle, owner and budget.", client: "In the works" };
-  if (offset === 4) return { team: "Ideas · 4 months out", job: "Bring 1–3 ideas they didn't ask for.", client: "Early ideas" };
-  return { team: "Later", job: "Big ideas and their events, for now.", client: "Early ideas" };
+/** "Dec 7" from a plain day. */
+const md = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+
+/** The four rhythm weeks of a month (yyyy-mm-01), as plain days. */
+export function weeksOf(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  return rhythmWeeksOf(y, m);
+}
+
+/** "Dec 7–13" */
+export const weekLabel = (w: { start: string; end: string }) =>
+  w.start.slice(0, 7) === w.end.slice(0, 7) ? `${md(w.start)}–${Number(w.end.slice(8))}` : `${md(w.start)}–${md(w.end)}`;
+
+/** Quarter planning happens at the strategy call in the first month of the quarter before (January plans Q2). */
+export function quarterPlanningMonth(q: string) {
+  return addMonths(quarterStart(q), -3);
+}
+
+/**
+ * What a month column should look like right now, and when it got (or gets) there.
+ * Every month: at the Week 1 strategy call we lock 2 months out, shape 3 months out and bring ideas for 4 months out;
+ * next month's content calendar goes to the client in Week 3.
+ */
+export function stageFor(offset: number, thisMonth?: string) {
+  const now = thisMonth ?? "";
+  const call = now ? weekLabel(weeksOf(now)[0]) : "";
+  const nextCall = now ? weekLabel(weeksOf(addMonths(now, 1))[0]) : "";
+  const send = now ? md(weeksOf(now)[2].start) : "";
+  const callName = now ? monthLabel(now).name : "this month's";
+  const nextName = now ? monthLabel(addMonths(now, 1)).name : "next month's";
+  if (offset < 0) return { team: "Done", job: "Add how it went. The client sees it here.", due: "", client: "Done" };
+  if (offset === 0) return { team: "Live", job: "Running now. Review the results at next month's strategy call.", due: "", client: "Happening now" };
+  if (offset === 1) return { team: "Final", job: "Every plan confirmed and its tasks made. The content calendar goes to the client.", due: now ? `Calendar to client by ${send}` : "", client: "All set" };
+  if (offset === 2) return { team: "Locked", job: "Each plan has an owner, dates and its tasks started.", due: now ? `Locked at the ${callName} call (${call})` : "", client: "Finalizing now" };
+  if (offset === 3) return { team: "Shaped", job: "The angle and owner are picked. Ties to the quarter's big ideas.", due: now ? `Shaped at the ${callName} call (${call})` : "", client: "In the works" };
+  if (offset === 4) return { team: "Ideas", job: "1–3 ideas they didn't ask for, ready to pitch.", due: now ? `Bring to the ${nextName} call (${nextCall})` : "", client: "Early ideas" };
+  return { team: "Later", job: "Big ideas and their events, for now.", due: "", client: "Early ideas" };
+}
+
+/** This month's planning rhythm: what to do each week, with dates. */
+export function planningRhythm(thisMonth: string) {
+  const w = weeksOf(thisMonth);
+  const n = (k: number) => monthLabel(addMonths(thisMonth, k)).name;
+  const nextQ = quarterOf(addMonths(quarterStart(quarterOf(thisMonth)), 3));
+  // The next quarter-planning call: the first month of a quarter, this month or later.
+  const firstOfQuarter = monthsBetween(quarterStart(quarterOf(thisMonth)), thisMonth) === 0 ? thisMonth : quarterStart(nextQ);
+  const plansFor = quarterOf(addMonths(firstOfQuarter, 3));
+  const qPlan = firstOfQuarter === thisMonth;
+  return {
+    weeks: [
+      { week: 1, when: weekLabel(w[0]), title: "Strategy call", text: `Review ${n(-1)}. Lock ${n(2)}, shape ${n(3)}, bring ideas for ${n(4)}.${qPlan ? ` Quarter planning for ${quarterName(plansFor)}.` : ""}` },
+      { week: 2, when: weekLabel(w[1]), title: "Build", text: `Build ${n(1)}'s content. Make the tasks for ${n(2)}'s plans.` },
+      { week: 3, when: weekLabel(w[2]), title: "Send", text: `${n(1)}'s content calendar to the client, with 48 hours for changes.` },
+      { week: 4, when: weekLabel(w[3]), title: "Report", text: `Analytics report, and send the "on our radar" note.` },
+    ],
+    quarter: { quarter: plansFor, month: firstOfQuarter, when: weekLabel(weeksOf(firstOfQuarter)[0]), isThisMonth: firstOfQuarter === thisMonth },
+    /** Which week (1–4) today is in, or 0 before this month's first Monday. */
+    weekOf: (today: string) => w.findIndex((x) => today >= x.start && today <= x.end) + 1,
+  };
 }
 
 /** What needs attention in a month, for the pill on its column. */
