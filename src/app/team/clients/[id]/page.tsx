@@ -107,7 +107,10 @@ export default async function ClientDetail({
   // Overdue first, then soonest due, then no date.
   const openTasks = allTasks.filter((t) => t.status !== "done" && !isOldApprovalReminder(t) && (!t.show_from || new Date(t.show_from).getTime() <= Date.now())).sort((a, b) => (a.due_at ?? "9999").localeCompare(b.due_at ?? "9999"));
   const pendingCals = ((cals.data ?? []) as Calendar[]).filter((c) => c.status === "pending");
-  const finishedByClient = allTasks.filter((t) => t.status === "done" && t.client_assignee_id).slice(0, 5);
+  // Client-finished tasks, newest first; shown folded so the box stays short.
+  const finishedByClient = allTasks.filter((t) => t.status === "done" && t.client_assignee_id)
+    .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "")).slice(0, 8);
+  const finishedThisWeek = finishedByClient.filter((t) => t.completed_at && Date.now() - new Date(t.completed_at).getTime() < 7 * 86400000).length;
   const onTeam = new Set((teamRows.data ?? []).map((t) => t.user_id));
   // Tasks made from a plan show which plan, in the task boxes below.
   const planIds = [...new Set(allTasks.map((t) => t.plan_id).filter(Boolean))] as string[];
@@ -394,8 +397,11 @@ export default async function ClientDetail({
               <p className="note">{g.key === "client" ? (stepsLeft.length ? "No other tasks for them right now." : `Nothing assigned to ${client.name} right now.`) : "No open team tasks."}</p>
             )}
             {g.key === "client" && finishedByClient.length > 0 && (
-              <>
-                <p className="eyebrow" style={{ marginTop: 8 }}>Recently finished by {client.name}</p>
+              <details className="finished-fold">
+                <summary>
+                  <span>Recently finished by {client.name}</span>
+                  <span className="note">{finishedThisWeek ? `${finishedThisWeek} this week · ` : ""}latest {short(finishedByClient[0].completed_at ?? finishedByClient[0].created_at)}</span>
+                </summary>
                 <ul className="list">
                   {finishedByClient.map((t) => (
                     <li key={t.id} style={{ display: "grid", gap: 4 }}>
@@ -405,7 +411,7 @@ export default async function ClientDetail({
                     </li>
                   ))}
                 </ul>
-              </>
+              </details>
             )}
           </div>
         ))}

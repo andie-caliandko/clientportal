@@ -1656,6 +1656,13 @@ main:has(.lyt-new) .field label { font-size: .85rem; font-weight: 500; color: va
 .client-task-list .task-actions button { font-size: .72rem; padding: .15em .55em; }
 .more-tasks summary { cursor: pointer; font-size: .85rem; color: var(--head); font-weight: 500; padding: 4px 2px; }
 .more-tasks[open] summary { margin-bottom: 10px; }
+.finished-fold { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.finished-fold > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: .78rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--head); }
+.finished-fold > summary::-webkit-details-marker { display: none; }
+.finished-fold > summary > span:first-child::before { content: "›"; display: inline-block; margin-right: 6px; transition: transform .15s; }
+.finished-fold[open] > summary > span:first-child::before { transform: rotate(90deg); }
+.finished-fold > summary .note { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.finished-fold[open] > summary { margin-bottom: 8px; }
 /* Dashboard: a sage line between this week's tasks and the C&K due dates. */
 .dash-divider { border: 0; height: 4px; border-radius: 999px; background: var(--sage); margin: 10px 0 2px; }
 

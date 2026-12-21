@@ -26,8 +26,8 @@ export function CallActions(props: {
       <div className="row" style={{ alignItems: "center" }}>
         <button className="btn sm" onClick={() => { setDone(null); setOpen("pick"); }}>Ask them to pick a time</button>
         <button className="btn sm line" onClick={() => { setDone(null); setOpen("invite"); }}>Send an invite</button>
-        {done && <p className="flash" role="status" style={{ margin: 0 }}>{done}</p>}
       </div>
+      {done && <p className="flash" role="status" style={{ margin: "10px 0 0" }}>{done}</p>}
       {open === "pick" && (
         <Modal title="Ask them to pick a time" onClose={() => setOpen(null)} wide>
           <CallRequestForm {...props} onDone={finish} onCancel={() => setOpen(null)} />
