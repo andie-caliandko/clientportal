@@ -222,7 +222,7 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
               ))}
 
 
-              {!mine.length && !todos.length && !evs.length && <p className="pb-job">{off >= 3 ? "Bring ideas they didn't ask for." : "Nothing here yet."}</p>}
+              {!mine.length && !todos.length && !evs.length && <p className="pb-empty">Nothing planned yet.</p>}
               {canEdit && off >= 0 && (
                 <div className="pb-adds">
                   <PlanButton clientId={clientId} month={m} months={monthChoices} people={team} label="+ Plan" className="pb-add" />
