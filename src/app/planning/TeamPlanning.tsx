@@ -78,34 +78,20 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
 
   return (
     <div className="pb">
-      <section className="pb-rhythm" aria-label="Planning rhythm">
-        <div className="pb-rhythm-head">
-          <div>
-            <p className="eyebrow">Planning rhythm · {monthLabel(thisMonth).name}</p>
-            <h2>We plan four months ahead</h2>
-          </div>
-          <span className="pb-bar-act">
-            {attention.map(({ m, f }) => (
-              <span key={m} className={`pb-pill ${f!.tone}`}>{monthLabel(m).name}: {f!.text.toLowerCase()}</span>
-            ))}
-            {canEdit && <RadarNoteButton clientId={clientId} draft={draft} to={contacts.map((c) => c.display_name)} />}
-          </span>
-        </div>
-        <ol className="pb-weeks">
-          {rhythmNow.weeks.map((w) => (
-            <li key={w.week} className={w.week === week ? "now" : w.week < week ? "past" : ""}>
-              <span className="pb-wk">Week {w.week} · {w.when}{w.week === week && <b> · this week</b>}</span>
-              <b>{w.title}</b>
-              <span>{w.text}</span>
-            </li>
+      <div className="pb-bar">
+        <span className="pb-this">
+          {week > 0
+            ? <><b>This week:</b> {rhythmNow.weeks[week - 1].text}</>
+            : <><b>Next:</b> strategy call, week of {rhythmNow.weeks[0].when}.</>}
+          {rhythmNow.quarter.isThisMonth && week <= 1 && <> Quarter planning for {quarterName(rhythmNow.quarter.quarter)} at this month&apos;s call.</>}
+        </span>
+        <span className="pb-bar-act">
+          {attention.map(({ m, f }) => (
+            <span key={m} className={`pb-pill ${f!.tone}`}>{monthLabel(m).name}: {f!.text.toLowerCase()}</span>
           ))}
-          <li className={`quarter ${rhythmNow.quarter.isThisMonth ? "now" : ""}`}>
-            <span className="pb-wk">Quarter planning · {rhythmNow.quarter.when}</span>
-            <b>{quarterName(rhythmNow.quarter.quarter)} big ideas</b>
-            <span>At the {monthLabel(rhythmNow.quarter.month).name} strategy call: the theme and 3 big ideas, before its first month gets shaped.</span>
-          </li>
-        </ol>
-      </section>
+          {canEdit && <RadarNoteButton clientId={clientId} draft={draft} to={contacts.map((c) => c.display_name)} />}
+        </span>
+      </div>
 
       <div className="pb-nav">
         <span className="pb-range">
