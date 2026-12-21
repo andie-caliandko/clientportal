@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { NewTask, type TaskPeople } from "@/app/team/TeamForms";
 import { isClientFacing } from "@/lib/tasks";
-import { eventDay, type ClientEvent } from "@/lib/events";
+import { eventDay, eventTime, type ClientEvent } from "@/lib/events";
 import type { Task } from "@/lib/types";
 import {
   addMonths, KIND_LABEL, monthFlag, monthLabel, monthOf, monthsBetween, planningRhythm, quarterName, quarterOf, quarterPlanningMonth,
@@ -209,13 +209,18 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
                 <Link key={e.id} href={`/team/clients/${clientId}#events`} className="pb-item event">
                   <span className="pb-k"><span>Their event</span></span>
                   <b>{e.title}</b>
-                  <span className="pb-m">{eventDay(e.event_date)}</span>
+                  <span className="pb-m">{eventDay(e.event_date)}{e.event_time ? ` · ${eventTime(e.event_time)}` : ""}</span>
                 </Link>
               ))}
 
 
               {!mine.length && !todos.length && !evs.length && <p className="pb-job">{off >= 3 ? "Bring ideas they didn't ask for." : "Nothing here yet."}</p>}
-              {canEdit && <PlanButton clientId={clientId} month={m} months={monthChoices} people={team} label={`+ Add to ${l.name}`} className="pb-add" />}
+              {canEdit && off >= 0 && (
+                <div className="pb-adds">
+                  <PlanButton clientId={clientId} month={m} months={monthChoices} people={team} label="+ Plan" className="pb-add" />
+                  <Link className="pb-add" href={`/team/clients/${clientId}#events`}>+ Event</Link>
+                </div>
+              )}
             </section>
           );
         })}

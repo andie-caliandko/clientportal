@@ -2327,6 +2327,7 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .pb-acts form { margin: 0; }
 .pb-acts .row { gap: 6px; }
 .pb-add { border: 1px dashed var(--line); background: transparent; color: var(--ink-2); border-radius: 14px; padding: .65em; font-family: var(--label); font-size: .74rem; letter-spacing: .04em; text-align: center; text-decoration: none; cursor: pointer; width: 100%; }
+.pb-adds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .pb-add:hover { color: var(--head); border-color: var(--head); }
 .pb-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: .8rem; color: var(--ink-2); align-items: center; }
 .pb-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; margin-right: 6px; background: var(--bg); border: 1px solid var(--line); }
