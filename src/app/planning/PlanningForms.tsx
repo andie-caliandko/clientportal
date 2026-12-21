@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { Modal } from "@/app/Modal";
 import { replyAsTeam } from "@/app/team/actions";
 import { EventCalendar } from "@/app/events/EventCalendar";
+import { printAs } from "@/app/team/clients/[id]/report/PrintButton";
 import type { ClientEvent } from "@/lib/events";
 import { saveQuarter, savePlan } from "./actions";
 import { KIND_LABEL, STATUS_LABEL, type Plan, type PlanKind, type PlanStatus, type Quarter } from "@/lib/planning";
@@ -175,4 +176,15 @@ export function EventButton({ clientId, clientName, events, today, month }: { cl
       )}
     </>
   );
+}
+
+/** The board as a PDF: every plan opened up, landscape, without the buttons. */
+export function PlanPdfButton({ title }: { title: string }) {
+  const pdf = () => {
+    const closed = [...document.querySelectorAll<HTMLDetailsElement>(".pb details:not([open])")];
+    printAs(title,
+      () => { closed.forEach((d) => (d.open = true)); document.documentElement.classList.add("printing-plan"); },
+      () => { closed.forEach((d) => (d.open = false)); document.documentElement.classList.remove("printing-plan"); });
+  };
+  return <button type="button" className="btn sm line" onClick={pdf}>Export PDF</button>;
 }

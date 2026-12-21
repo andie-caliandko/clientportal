@@ -2254,7 +2254,8 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .pb-rhythm-head { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; justify-content: space-between; }
 .pb-rhythm-head h2 { font-size: 2rem; margin-top: 4px; }
 .pb-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 0 2px; }
-.pb-this { font-size: .9rem; color: var(--ink-2); }
+.pb-this { font-size: .9rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; flex: 1 1 420px; }
+.pb-flags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pb-this b { color: var(--head); font-weight: 600; }
 .pb-bar-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .pb-weeks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); }
@@ -2341,3 +2342,18 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 .t-plan { padding: .05em .5em; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: .68rem; }
 @media (max-width: 1150px) { .pb-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pb-weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pb-weeks li, .pb-weeks li:first-child { border-left: 0; padding-left: 0; } .pb-weeks li.quarter { margin: 8px 0 0; padding-left: 16px; } }
 @media (max-width: 760px) { .pb-board, .pb-quarter, .pb-weeks { grid-template-columns: minmax(0, 1fr); } .pb-chips { margin-left: 0; } }
+
+/* Planning board as a PDF: landscape, every plan open, no buttons. */
+@page plan-wide { size: landscape; margin: 10mm; }
+@media print {
+  html.printing-plan .main { page: plan-wide; }
+  html.printing-plan .top .head-actions, html.printing-plan .tabs, html.printing-plan .client-tabs-row,
+  html.printing-plan .pb-nav, html.printing-plan .pb-adds, html.printing-plan .pb-acts, html.printing-plan .pb-quarter .btn,
+  html.printing-plan .main > section > a.note { display: none !important; }
+  html.printing-plan .print-only { display: inline; }
+  html.printing-plan .pb-board { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  html.printing-plan .pb-col { min-height: 0; padding: 10px; break-inside: avoid; }
+  html.printing-plan .pb-plan, html.printing-plan .pb-item { break-inside: avoid; box-shadow: none; }
+  html.printing-plan .pb-quarter, html.printing-plan .pb-col { border-color: #ccc; }
+  html.printing-plan body { font-size: 10pt; }
+}

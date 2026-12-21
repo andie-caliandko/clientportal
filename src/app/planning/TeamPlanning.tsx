@@ -8,7 +8,7 @@ import {
   addMonths, KIND_LABEL, monthFlag, monthLabel, monthOf, monthsBetween, planningRhythm, quarterName, quarterOf, quarterPlanningMonth,
   quarterStart, radarNote, rangeLabel, stageFor, STATUS_LABEL, weekLabel, weeksOf, type Plan, type Quarter,
 } from "@/lib/planning";
-import { EventButton, PlanButton, QuarterButton, RadarNoteButton } from "./PlanningForms";
+import { EventButton, PlanButton, PlanPdfButton, QuarterButton, RadarNoteButton } from "./PlanningForms";
 import { deletePlan, quickPlan } from "./actions";
 
 const shortDay = (iso: string, tz: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" });
@@ -80,15 +80,23 @@ export async function TeamPlanning({ clientId, clientName, from, today, timeZone
     <div className="pb">
       <div className="pb-bar">
         <span className="pb-this">
-          {week > 0
-            ? <><b>This week:</b> {rhythmNow.weeks[week - 1].text}</>
-            : <><b>Next:</b> strategy call, week of {rhythmNow.weeks[0].when}.</>}
-          {rhythmNow.quarter.isThisMonth && week > 0 && week < 4 && <> Quarter planning for {quarterName(rhythmNow.quarter.quarter)} is week 4 ({rhythmNow.quarter.when}).</>}
+          <span className="print-only" style={{ flexBasis: "100%" }}><b>{clientName} · planning {rangeLabel(first)}</b></span>
+          <span>
+            {week > 0
+              ? <><b>This week:</b> {rhythmNow.weeks[week - 1].text}</>
+              : <><b>Next:</b> strategy call, week of {rhythmNow.weeks[0].when}.</>}
+            {rhythmNow.quarter.isThisMonth && week > 0 && week < 4 && <> Quarter planning for {quarterName(rhythmNow.quarter.quarter)} is week 4 ({rhythmNow.quarter.when}).</>}
+          </span>
+          {attention.length > 0 && (
+            <span className="pb-flags no-print">
+              {attention.map(({ m, f }) => (
+                <span key={m} className={`pb-pill ${f!.tone}`}>{monthLabel(m).name}: {f!.text.toLowerCase()}</span>
+              ))}
+            </span>
+          )}
         </span>
-        <span className="pb-bar-act">
-          {attention.map(({ m, f }) => (
-            <span key={m} className={`pb-pill ${f!.tone}`}>{monthLabel(m).name}: {f!.text.toLowerCase()}</span>
-          ))}
+        <span className="pb-bar-act no-print">
+          <PlanPdfButton title={`${clientName} planning ${rangeLabel(first)}`} />
           {canEdit && <RadarNoteButton clientId={clientId} draft={draft} to={contacts.map((c) => c.display_name)} />}
         </span>
       </div>
