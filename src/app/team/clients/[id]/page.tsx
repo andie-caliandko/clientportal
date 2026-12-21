@@ -39,6 +39,7 @@ import { ApprovalCard, TaskCard } from "../../TaskCard";
 import { loadTaskPeople } from "@/lib/taskPeople";
 import type { Task } from "@/lib/types";
 import { isClientFacing, isOldApprovalReminder } from "@/lib/tasks";
+import { TeamPlanning } from "@/app/planning/TeamPlanning";
 
 // Saving a Drive folder link copies the client's waiting files in the background.
 export const maxDuration = 300;
@@ -48,7 +49,7 @@ export default async function ClientDetail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ created?: string; answers?: string; tab?: string; restored?: string; invite?: string; brief?: string; layout?: string }>;
+  searchParams: Promise<{ created?: string; answers?: string; tab?: string; restored?: string; invite?: string; brief?: string; layout?: string; from?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -108,6 +109,10 @@ export default async function ClientDetail({
   const pendingCals = ((cals.data ?? []) as Calendar[]).filter((c) => c.status === "pending");
   const finishedByClient = allTasks.filter((t) => t.status === "done" && t.client_assignee_id).slice(0, 5);
   const onTeam = new Set((teamRows.data ?? []).map((t) => t.user_id));
+  // Tasks made from a plan show which plan, in the task boxes below.
+  const planIds = [...new Set(allTasks.map((t) => t.plan_id).filter(Boolean))] as string[];
+  const { data: planRows } = planIds.length ? await supabase.from("client_plans").select("id, title").in("id", planIds) : { data: [] as { id: string; title: string }[] };
+  const planTitles = new Map((planRows ?? []).map((p) => [p.id, p.title]));
   const members = (allMembers.data ?? []) as { user_id: string; display_name: string; role: Role; avatar_path: string | null }[];
   const colors = memberColors(members.map((m) => m.user_id));
   const photoOf = (m: Message) => members.find((x) => x.user_id === m.author_id)?.avatar_path ?? (m.author_kind === "team" ? members.find((x) => x.display_name === m.author_name)?.avatar_path : null);
@@ -176,7 +181,9 @@ export default async function ClientDetail({
   const formRows = inOrder([...sentList.map((r) => ({ form: r.form as string, sent_at: r.sent_at as string | null, submitted_at: r.submitted_at })), ...answeredEarlier]);
   // Account health is for social clients only. It appears as soon as Social media is one of their services.
   const social = isSocial(client.services);
-  const tab = sp.tab === "health" && social ? "health" : sp.tab === "messages" ? "messages" : "portal";
+  // The planning board: being tested on one client at a time.
+  const planning = !!(client as { planning_enabled?: boolean }).planning_enabled;
+  const tab = sp.tab === "health" && social ? "health" : sp.tab === "messages" ? "messages" : sp.tab === "planning" && planning ? "planning" : "portal";
   // Portal: the client's work (tasks, briefs, calls, calendars, reports, shoots, files).
   // Client details: onboarding, questionnaires, links and accounts, logo, people, logins, client info and the team.
   const view: "portal" | "details" = ["details", "info", "onboarding"].includes(sp.tab ?? "") ? "details" : "portal";
@@ -190,6 +197,7 @@ export default async function ClientDetail({
   const tabs = (
     <div className="tabs" role="tablist" aria-label="Client sections">
       <Link href={`/team/clients/${client.id}`} role="tab" aria-selected={tab === "portal" && view === "portal"}>Portal</Link>
+      {planning && <Link href={`/team/clients/${client.id}?tab=planning`} role="tab" aria-selected={tab === "planning"}>Planning</Link>}
       <Link href={`/team/clients/${client.id}?tab=messages`} role="tab" aria-selected={tab === "messages"}>Messages</Link>
       {social && <Link href={`/team/clients/${client.id}?tab=health`} role="tab" aria-selected={tab === "health"}>Account health · internal</Link>}
       <Link href={`/team/clients/${client.id}?tab=details`} role="tab" aria-selected={tab === "portal" && view === "details"}>Client details</Link>
@@ -204,6 +212,28 @@ export default async function ClientDetail({
       {view === "details" && tab === "portal" && !isAdmin && <p className="readonly">Admins change client details. You can see everything here, and you can add or edit the account logins.</p>}
     </>
   );
+
+  // Planning: the look-ahead board for this client.
+  if (tab === "planning") {
+    const manager1 = manager.data?.display_name?.split(" ")[0];
+    return (
+      <section style={{ display: "grid", gap: 18 }}>
+        <Link href="/team/clients" className="note">← All clients</Link>
+        <div className="top">
+          <div>
+            <p className="eyebrow">Account manager: {manager.data?.display_name ?? "Unassigned"}</p>
+            <h1 style={{ marginTop: 6 }}>{client.name}</h1>
+          </div>
+          {headActions}
+        </div>
+        {tabsRow}
+        <TeamPlanning clientId={client.id} clientName={client.name} from={sp.from} today={todayHere} timeZone={tz} canEdit={canEdit}
+          events={(eventRows ?? []) as ClientEvent[]} taskPeople={taskPeople} names={names}
+          contacts={((people.data ?? []) as ClientUser[]).map((p) => ({ user_id: p.user_id, display_name: p.display_name }))}
+          signOff={manager1 ?? member.display_name.split(" ")[0]} rhythm={agency.monthly_rhythm ?? []} />
+      </section>
+    );
+  }
 
   // Messages: the conversation with the client, on its own tab.
   if (tab === "messages") {
@@ -344,7 +374,7 @@ export default async function ClientDetail({
                 const cards = [
                   ...g.approvals.map((c) => <ApprovalCard key={c.id} cal={c} clientName={client.name} timeZone={tz} showClient={false} canEdit={canEdit} />),
                   ...g.list.map((t) => (
-                    <TaskCard key={t.id} task={t} clientName={client.name}
+                    <TaskCard key={t.id} task={t} clientName={client.name} planTitle={t.plan_id ? planTitles.get(t.plan_id) : undefined}
                       showClientChip={false} personName={(uid) => names.get(uid)} colorOf={(uid) => colors.get(uid)} timeZone={tz} canEdit={canEdit} />
                   )),
                 ];

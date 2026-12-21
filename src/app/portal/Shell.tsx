@@ -77,7 +77,7 @@ export async function PortalShell({ ctx, children }: { ctx: PortalBase; children
               <MenuToggle />
             </span>
           </div>
-          <PortalNav base={ctx.base} openTasks={open} newMessages={newMessages ?? 0} showShoots={(shoots ?? []).length > 0 || (galleries ?? 0) > 0} />
+          <PortalNav base={ctx.base} openTasks={open} newMessages={newMessages ?? 0} showShoots={(shoots ?? []).length > 0 || (galleries ?? 0) > 0} showPlanning={!!(ctx.client as { planning_enabled?: boolean }).planning_enabled} />
           <div className="me">
             <span className="av" style={{ background: "var(--hi)", color: "var(--primary)" }}>{(me?.display_name ?? ctx.firstName)[0]}</span>
             <div>

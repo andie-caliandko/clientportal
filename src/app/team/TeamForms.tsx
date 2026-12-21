@@ -53,15 +53,22 @@ export type TaskPeople = {
   contacts: Record<string, { user_id: string; display_name: string }[]>;
 };
 
-export function NewTask({ clients, people, clientId, startOpen = false }: {
+export function NewTask({ clients, people, clientId, startOpen = false, plan, label = "New task", forClient: clientFirst = false }: {
   clients: Opt[];
   people: TaskPeople;
   clientId?: string;
   startOpen?: boolean;
+  /** Made from a plan on the planning board: the task is tagged with it. */
+  plan?: { id: string; title: string };
+  label?: string;
+  /** Start with the client picked as the assignee (a client to-do). */
+  forClient?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
   const [client, setClient] = useState(clientId ?? "");
-  const [assignee, setAssignee] = useState(`team:${people.me}`);
+  const firstContact = clientId ? people.contacts[clientId]?.[0]?.user_id : undefined;
+  const startWho = clientFirst && firstContact ? `client:${firstContact}` : `team:${people.me}`;
+  const [assignee, setAssignee] = useState(startWho);
   const [done, setDone] = useState<string | null>(null);
   // Once a task is added, close the form and confirm next to the button.
   const [state, action, pending] = useActionState(async (prev: { error?: string; ok?: string }, form: FormData) => {
@@ -70,14 +77,14 @@ export function NewTask({ clients, people, clientId, startOpen = false }: {
       setOpen(false);
       setDone(result.ok);
       setClient(clientId ?? "");
-      setAssignee(`team:${people.me}`);
+      setAssignee(startWho);
       return {};
     }
     return result;
   }, {});
   const trigger = (
     <div className="row" style={{ alignItems: "center" }}>
-      <button className="btn sm" onClick={() => { setDone(null); setOpen(true); }}>New task</button>
+      <button className="btn sm" type="button" onClick={() => { setDone(null); setOpen(true); }}>{label}</button>
       {done && <p className="flash" role="status" style={{ margin: 0 }}>{done}</p>}
     </div>
   );
@@ -91,9 +98,10 @@ export function NewTask({ clients, people, clientId, startOpen = false }: {
     <>
       {trigger}
       {open && (
-        <Modal title="New task" onClose={() => setOpen(false)}>
+        <Modal title={label} onClose={() => setOpen(false)}>
           <form action={action} className="panel">
-            <h2>New task</h2>
+            <h2>{plan ? `New task for "${plan.title}"` : "New task"}</h2>
+            {plan && <input type="hidden" name="plan" value={plan.id} />}
             <div className="row">
               <div className="field" style={{ flex: 2 }}><label htmlFor="t-title">Task</label><input className="input" id="t-title" name="title" placeholder="Send us your holiday hours" required /></div>
               {clientId ? (

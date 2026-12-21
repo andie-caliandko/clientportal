@@ -85,3 +85,14 @@ export function describeDueDates(events: { id: string; title: string; date: stri
     };
   });
 }
+
+/** The four rhythm weeks of any month (m is 1–12), as plain days: [{ week, start: "2027-01-04", end: "2027-01-10" }]. */
+export function rhythmWeeksOf(y: number, m: number) {
+  const start = firstMonday(y, m);
+  const next = m === 12 ? firstMonday(y + 1, 1) : firstMonday(y, m + 1);
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  return [1, 2, 3, 4].map((week) => {
+    const s = start + (week - 1) * 7 * DAY;
+    return { week, start: iso(s), end: iso(week < 4 ? s + 6 * DAY : next - DAY) };
+  });
+}

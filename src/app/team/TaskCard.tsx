@@ -30,8 +30,10 @@ function Avatar({ name, cls }: { name: string | null; cls: string }) {
  * One task as a slim row: done circle, title, client, who it's on and when it's due.
  * Clicking it opens the task in a pop-up with the notes and everything else.
  */
-export function TaskCard({ task: t, clientName, showClientChip = true, personName, colorOf, timeZone, canEdit }: {
+export function TaskCard({ task: t, clientName, showClientChip = true, personName, colorOf, timeZone, canEdit, planTitle }: {
   task: Task;
+  /** The plan on the planning board this task was made from. */
+  planTitle?: string;
   clientName?: string;
   /** The board shows which client a task is for; a client's own page doesn't need to. */
   showClientChip?: boolean;
@@ -60,6 +62,7 @@ export function TaskCard({ task: t, clientName, showClientChip = true, personNam
         <Link className="task-link" href={`/team/tasks/${t.id}`} scroll={false}>{t.title}</Link>
         <div className="t-meta">
           {showClientChip && clientName && <span className={`t-client ${clientFacing ? "waiting" : ""}`}>{clientName}</span>}
+          {planTitle && <span className="t-plan" title="Made from a plan on the planning board">Plan: {planTitle}</span>}
           {t.status === "doing" && <span className="t-doing">In progress</span>}
           {clientFacing && <span className="t-flag">{clientPerson ? "Client task" : "Waiting on client"}</span>}
           {(t.auto || !t.created_by) && <span className="t-auto" title="Added automatically">Auto</span>}

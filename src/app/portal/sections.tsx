@@ -38,10 +38,10 @@ export type PortalCtx = {
   preview: boolean;
   /** "/portal" for clients, "/preview/<id>" for the team. */
   base: string;
-  params: { doc?: string; done?: string; gallery?: string };
+  params: { doc?: string; done?: string; gallery?: string; from?: string };
 };
 
-export const SECTIONS = ["home", "tasks", "messages", "activity", "files", "strategy", "analytics", "meetings", "events", "logins", "shoots"] as const;
+export const SECTIONS = ["home", "tasks", "messages", "activity", "files", "strategy", "analytics", "meetings", "planning", "events", "logins", "shoots"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 const DONE_MESSAGES: Record<string, string> = {

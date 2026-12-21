@@ -40,13 +40,20 @@ export async function addTask(_: Result, form: FormData): Promise<Result> {
   const due = String(form.get("due") ?? "");
   const dueAt = due ? dateAtHour(due, 17, v.agency.timezone) : null;
   const supabase = await createClient();
+  // Made from a plan on the client's planning board: tagged with it.
+  const planId = String(form.get("plan") ?? "") || null;
+  if (planId) {
+    const { data: plan } = await supabase.from("client_plans").select("id").eq("id", planId).eq("client_id", clientId ?? "").maybeSingle();
+    if (!plan) return { error: "That plan isn't on this client's board." };
+  }
+  const plan_id = planId ?? undefined;
 
   // Everyone on the client's portal: a Waiting on client task every contact sees.
   if (kind === "client" && assignee === "all") {
     if (!clientId) return { error: "Pick the client this task is for." };
     const { error } = await supabase.from("tasks").insert({
       agency_id: v.agency.id, client_id: clientId, title, note, due_at: dueAt?.toISOString() ?? null,
-      status: "waiting", source: "manual", created_by: v.userId,
+      status: "waiting", source: "manual", created_by: v.userId, plan_id,
     });
     if (error) return { error: "That task couldn't be saved." };
     await notifyClient(clientId, { kind: "task", title: `New task: ${title}`, body: note, link: "/portal" });
@@ -79,6 +86,7 @@ export async function addTask(_: Result, form: FormData): Promise<Result> {
       status: "waiting",
       source: "manual",
       created_by: v.userId,
+      plan_id,
     });
     if (error) return { error: "That task couldn't be saved." };
     await notifyClient(clientId, { kind: "task", title: `New task: ${title}`, body: note, link: "/portal" }, [assignee]);
@@ -103,6 +111,7 @@ export async function addTask(_: Result, form: FormData): Promise<Result> {
     source: "manual",
     created_by: v.userId,
     repeat,
+    plan_id,
   }).select("id").single();
   if (error) return { error: "That task couldn't be saved. Is that teammate on this client?" };
   await notifyUser(v.agency.id, clientId, assignee, {

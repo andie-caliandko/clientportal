@@ -2,6 +2,7 @@ import {
   AnalyticsSection, FilesSection, HomeSection, LoginsSection, MeetingsSection,
   EventsSection, MessagesSection, ShootsSection, StrategySection, type PortalCtx, type Section,
 } from "./sections";
+import { PlanningSection } from "@/app/planning/ClientPlanning";
 
 const PAGES: Record<Section, (ctx: PortalCtx) => Promise<React.ReactNode>> = {
   home: HomeSection,
@@ -13,6 +14,7 @@ const PAGES: Record<Section, (ctx: PortalCtx) => Promise<React.ReactNode>> = {
   strategy: StrategySection,
   analytics: AnalyticsSection,
   meetings: MeetingsSection,
+  planning: PlanningSection,
   events: EventsSection,
   logins: LoginsSection,
   shoots: ShootsSection,

@@ -152,4 +152,6 @@ export type Task = {
   completion_comment: string | null;
   completion_file_path: string | null;
   reminders_sent: number;
+  /** Made from a plan on the client's planning board. */
+  plan_id?: string | null;
 };
