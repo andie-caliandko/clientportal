@@ -142,6 +142,8 @@ export function ScorecardView({ userId, name, month, card, rows, accounts, child
   );
 }
 
+const monthText = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
+
 type Mode = { id: string | null; auto_role: string | null; auto_title: string | null; people: number };
 
 /** Change a scorecard's name, mission and KPIs: for everyone in the position. */
@@ -177,18 +179,20 @@ export function EditCard({ mode, card, back }: { mode: Mode; card: Card; back: s
         <p className="note">Targets are for each quarter; leave one empty for a baseline quarter. &quot;From the portal&quot; numbers fill in on their own, for their own accounts or every account.</p>
         {c.kpis.map((k, i) => (
           <div key={k.id} className="tsc-edit">
+            {(k.from || k.until) && <p className="tsc-wide" style={{ margin: 0 }}><span className="pill info">{[k.from && `Starts ${monthText(k.from)}`, k.until && `Through ${monthText(k.until)}`].filter(Boolean).join(" · ")}</span></p>}
             <div className="field tsc-wide"><label htmlFor={`k-l-${k.id}`}>KPI</label><input className="input" id={`k-l-${k.id}`} value={k.label} onChange={(e) => set(k.id, { label: e.target.value })} /></div>
             <div className="field"><label htmlFor={`k-g-${k.id}`}>Heading</label><input className="input" id={`k-g-${k.id}`} value={k.group ?? ""} placeholder="Optional" onChange={(e) => set(k.id, { group: e.target.value || undefined })} /></div>
             <div className="field"><label htmlFor={`k-s-${k.id}`}>Number comes from</label>
               <select className="sel" id={`k-s-${k.id}`} value={k.source} onChange={(e) => set(k.id, { source: e.target.value as TeamKpi["source"], period: undefined, unit: e.target.value === "manual" ? k.unit : unitFor(e.target.value as TeamKpi["source"]) })}>
                 {SOURCES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select></div>
-            {k.source !== "manual" ? (
+            {(k.source !== "manual" || k.period === "quarter_account") && (
               <div className="field"><label htmlFor={`k-sc-${k.id}`}>Accounts</label>
                 <select className="sel" id={`k-sc-${k.id}`} value={k.scope ?? "own"} onChange={(e) => set(k.id, { scope: e.target.value as "own" | "all" })}>
                   <option value="own">The ones they manage</option><option value="all">Every account</option>
                 </select></div>
-            ) : (
+            )}
+            {k.source === "manual" && (
               <div className="field"><label htmlFor={`k-u-${k.id}`}>Kind of number</label>
                 <select className="sel" id={`k-u-${k.id}`} value={k.unit} onChange={(e) => set(k.id, { unit: e.target.value as TeamKpi["unit"] })}>
                   <option value="pct">Percent</option><option value="count">Count</option><option value="yesno">Yes or no</option><option value="score5">Score out of 5</option>

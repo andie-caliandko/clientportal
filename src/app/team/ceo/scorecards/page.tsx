@@ -4,7 +4,7 @@ import { canSeeScorecards, isOwner } from "@/lib/ceo";
 import { monthName } from "@/lib/ceoTracker";
 import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { quarterLabel, quarterMonths, resolveCard } from "@/lib/teamScorecard";
+import { inMonth, quarterLabel, quarterMonths, resolveCard } from "@/lib/teamScorecard";
 import { loadScorecards, quarterScores, scorecardProps, scoresFor } from "@/lib/teamScorecard.server";
 import { loadTeamDocs } from "@/lib/teamDocs";
 import { quarterKey, quarterText, reviewQuarter, shiftQuarter, type PostedReview, type Review } from "@/lib/teamReviews";
@@ -33,7 +33,7 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
   const d = await loadScorecards(agency.id, month);
   const all = loaded.map((x) => x ?? d);
   const team = d.members.filter((m) => m.user_id !== agency.owner_id);
-  const cardFor = (m: (typeof team)[number]) => resolveCard(m, d.rows.get(m.user_id), d.templates);
+  const cardFor = (m: (typeof team)[number]) => resolveCard(m, d.rows.get(m.user_id), d.templates, month);
   const scored = (m: (typeof team)[number]) => scoresFor(d, m, month, today);
   const quarter = (m: (typeof team)[number]) => quarterScores(all, months, m, today);
   const here = (extra: string) => `/team/ceo/scorecards?${extra}`;
@@ -205,7 +205,7 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
               <li key={t.id}>
                 <span><b>{t.title}</b><br /><span className="note">
                   {[t.auto_role && `Everyone with the ${ROLE[t.auto_role] ?? t.auto_role} role`, t.auto_title && `job titles with "${t.auto_title}"`].filter(Boolean).join(" or ") || "Picked person by person"}
-                  {" · "}{inIt.length ? inIt.map((m) => m.display_name.split(" ")[0]).join(", ") : "No one yet"} · {t.kpis.length} KPIs
+                  {" · "}{inIt.length ? inIt.map((m) => m.display_name.split(" ")[0]).join(", ") : "No one yet"} · {t.kpis.filter((k) => inMonth(k, month)).length} KPIs{t.kpis.some((k) => k.from && k.from > month) ? ", with changes coming up" : ""}
                 </span></span>
                 <span className="r"><Link className="btn sm line" href={here(`position=${t.id}&month=${month}`)}>Edit</Link></span>
               </li>

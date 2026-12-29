@@ -15,6 +15,7 @@ export const SOURCES = [
   { id: "engagement", label: "Engagement growth this month (avg %)" },
   { id: "reports", label: "Monthly reports in by the 25th (%)" },
   { id: "updates", label: "Monday & Friday updates all sent (%)" },
+  { id: "reports_updates", label: "Monthly reports and Monday & Friday updates sent (avg %)" },
   { id: "satisfaction", label: "Client satisfaction (out of 5)" },
   { id: "tasks", label: "Their tasks done on time (%)" },
   { id: "retention", label: "Clients kept this month (%)" },
@@ -52,7 +53,13 @@ export type TeamKpi = {
   /** Q1 to Q4. Empty means no target that quarter (say, a baseline month). */
   targets: (number | null)[];
   note?: string;
+  /** The first and last month it counts (yyyy-mm), when a list changes partway. Months outside keep their own list. */
+  from?: string;
+  until?: string;
 };
+
+/** Whether a KPI is on the scorecard for a month. */
+export const inMonth = (k: Pick<TeamKpi, "from" | "until">, month: string) => (!k.from || month >= k.from) && (!k.until || month <= k.until);
 
 export type Card = { role_title: string; mission: string; kpis: TeamKpi[] };
 
@@ -81,7 +88,7 @@ export function enteredValue(k: TeamKpi, byMonth: Map<string, Record<string, num
   return values.length ? values.reduce((a, b) => a + b, 0) : null;
 }
 
-/** The KPI with its targets multiplied out for the accounts they manage, when the target is per account. */
+/** The KPI with its targets multiplied out for the accounts it covers, when the target is per account. */
 export const forAccounts = (k: TeamKpi, accounts: number): TeamKpi =>
   k.period === "quarter_account" ? { ...k, targets: k.targets.map((t) => (t === null || !accounts ? null : t * accounts)) } : k;
 
@@ -211,6 +218,10 @@ export function autoValues(input: {
     followers: followers.value === null ? { value: null, detail: "Needs Total followers from this month and an earlier one" } : followers,
     engagement: growth(kpis, month, isEngagement, "avg"),
     reports: { value: pct(reported.length, tracked.length), detail: `${reported.length} of ${tracked.length} tracked accounts` },
+    reports_updates: {
+      value: avg([pct(reported.length, tracked.length), pct(allSent, updates.length)].filter((v): v is number => v !== null)),
+      detail: `Reports in for ${reported.length} of ${tracked.length} accounts · ${allSent} of ${updates.length} weekly check-ins all sent`,
+    },
     updates: { value: pct(allSent, updates.length), detail: `${allSent} of ${updates.length} weekly check${updates.length === 1 ? "" : "s"} marked all sent` },
     satisfaction: { value: satisfied === null ? null : satisfied / 2, detail: `${satisfaction.length} of ${tracked.length} tracked accounts asked` },
     tasks: { value: pct(onTime.length, counted.length), detail: `${onTime.length} of ${counted.length} tasks due this month` },
@@ -226,6 +237,8 @@ const num = (v: unknown) => {
   const n = Number(v);
   return Number.isFinite(n) && Math.abs(n) < 1e9 ? n : null;
 };
+
+const isMonth = (v: unknown): v is string => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 
 export function cleanCard(v: unknown): Card | null {
   if (!v || typeof v !== "object") return null;
@@ -244,6 +257,8 @@ export function cleanCard(v: unknown): Card | null {
       dir: x.dir === "max" ? "max" : "min",
       targets: [0, 1, 2, 3].map((i) => num(targets[i])),
       ...(x.note ? { note: String(x.note).slice(0, 1000) } : {}),
+      ...(isMonth(x.from) ? { from: x.from } : {}),
+      ...(isMonth(x.until) ? { until: x.until } : {}),
     } as TeamKpi;
   }) : [];
   return { role_title: String(c.role_title ?? "").slice(0, 120), mission: String(c.mission ?? "").slice(0, 4000), kpis };
@@ -266,15 +281,17 @@ export type PersonRow = Card & { user_id: string; template_id: string | null; cu
 /**
  * The scorecard a person sees: their own if it's been customized, otherwise their position's.
  * The position is the one picked for them, else the first whose job title matches, else whose role matches.
+ * Only the KPIs that count in `month`.
  */
-export function resolveCard(member: { role: string; title: string | null }, row: PersonRow | undefined, templates: Template[]) {
+export function resolveCard(member: { role: string; title: string | null }, row: PersonRow | undefined, templates: Template[], month: string) {
+  const kpisFor = (list: TeamKpi[]) => list.filter((k) => inMonth(k, month));
   const title = (member.title ?? "").toLowerCase();
   const template = (row?.template_id ? templates.find((t) => t.id === row.template_id) : undefined)
     ?? templates.find((t) => t.auto_title && title.includes(t.auto_title.toLowerCase()))
     ?? templates.find((t) => t.auto_role && t.auto_role === member.role)
     ?? null;
-  if (row?.custom) return { card: { role_title: row.role_title, mission: row.mission, kpis: row.kpis } as Card, template, custom: true };
-  return { card: template ? { role_title: template.title, mission: template.mission, kpis: template.kpis } as Card : null, template, custom: false };
+  if (row?.custom) return { card: { role_title: row.role_title, mission: row.mission, kpis: kpisFor(row.kpis) } as Card, template, custom: true };
+  return { card: template ? { role_title: template.title, mission: template.mission, kpis: kpisFor(template.kpis) } as Card : null, template, custom: false };
 }
 
 // ---- Scores ----

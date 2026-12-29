@@ -46,17 +46,17 @@ export async function loadScorecards(agencyId: string, month: string, client?: S
 
 /** One person's scores for a month: the scorecard, their client accounts, and both averaged. */
 export function scoresFor(d: Awaited<ReturnType<typeof loadScorecards>>, member: { user_id: string; role: string; title: string | null }, month: string, today: string) {
-  const { card, template, custom } = resolveCard(member, d.rows.get(member.user_id), d.templates);
+  const { card, template, custom } = resolveCard(member, d.rows.get(member.user_id), d.templates, month);
   const end = nextMonthStart(month);
   const autos = { own: autoValues({ userId: member.user_id, month, today, scope: "own", ...d }), all: autoValues({ userId: member.user_id, month, today, scope: "all", ...d }) };
   const entered = d.entered.get(member.user_id) ?? new Map<string, Record<string, number | null>>();
-  const managed = autos.own.accounts.value ?? 0;
   const rows = (card?.kpis ?? []).map((base) => {
-    const k = forAccounts(base, managed);
+    const covered = autos[base.scope ?? "own"].accounts.value ?? 0;
+    const k = forAccounts(base, covered);
     const auto = k.source === "manual" ? null : autos[k.scope ?? "own"][k.source];
     const value = auto ? auto.value : enteredValue(k, entered, month);
     const total = !k.period || k.period === "month" ? null
-      : `${value ?? 0} so far ${k.period === "year" ? `in ${month.slice(0, 4)}` : `in ${quarterLabel(month)}`}${k.period === "quarter_account" ? ` across ${managed} account${managed === 1 ? "" : "s"}` : ""}`;
+      : `${value ?? 0} so far ${k.period === "year" ? `in ${month.slice(0, 4)}` : `in ${quarterLabel(month)}`}${k.period === "quarter_account" ? ` across ${covered} account${covered === 1 ? "" : "s"}` : ""}`;
     return { kpi: k, value, entered: entered.get(month)?.[k.id] ?? null, detail: auto?.detail ?? total, status: statusOf(k, value, month) };
   });
   const health = healthAsOf(d.kpis, end);
@@ -169,7 +169,7 @@ export async function scheduleReviewTasks(now = new Date()) {
     if (!due) continue;
     const d = await loadScorecards(a.id, today.slice(0, 7), admin);
     const first = (m: { display_name: string }) => m.display_name.split(" ")[0];
-    const reviewed = d.members.filter((m) => m.user_id !== a.owner_id && resolveCard(m, d.rows.get(m.user_id), d.templates).card);
+    const reviewed = d.members.filter((m) => m.user_id !== a.owner_id && resolveCard(m, d.rows.get(m.user_id), d.templates, today.slice(0, 7)).card);
     if (!reviewed.length) continue;
     const owner = d.members.find((m) => m.user_id === a.owner_id);
     const title = `Schedule ${due.label} scorecard reviews`;

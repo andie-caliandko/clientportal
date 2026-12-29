@@ -82,15 +82,15 @@ describe("scorecards by position", () => {
   const ops = { id: "ops", title: "Director of Operations", role_title: "", mission: "Ops", kpis: [], auto_role: null, auto_title: "director of op" };
   const templates = [am, ops];
   it("matches job title first, then role", () => {
-    expect(resolveCard({ role: "account_manager", title: "Account Manager" }, undefined, templates).template?.id).toBe("am");
-    expect(resolveCard({ role: "admin", title: "Director of Ops" }, undefined, templates).template?.id).toBe("ops");
-    expect(resolveCard({ role: "creator", title: "Designer" }, undefined, templates).card).toBeNull();
+    expect(resolveCard({ role: "account_manager", title: "Account Manager" }, undefined, templates, "2026-12").template?.id).toBe("am");
+    expect(resolveCard({ role: "admin", title: "Director of Ops" }, undefined, templates, "2026-12").template?.id).toBe("ops");
+    expect(resolveCard({ role: "creator", title: "Designer" }, undefined, templates, "2026-12").card).toBeNull();
   });
   it("uses a position picked for them, or their own scorecard", () => {
     const row = { user_id: "x", template_id: "ops", custom: false, role_title: "", mission: "", kpis: [] };
-    expect(resolveCard({ role: "account_manager", title: null }, row, templates).card?.role_title).toBe("Director of Operations");
+    expect(resolveCard({ role: "account_manager", title: null }, row, templates, "2026-12").card?.role_title).toBe("Director of Operations");
     const own = { ...row, custom: true, role_title: "Special", mission: "Mine" };
-    expect(resolveCard({ role: "account_manager", title: null }, own, templates)).toMatchObject({ custom: true, card: { role_title: "Special" } });
+    expect(resolveCard({ role: "account_manager", title: null }, own, templates, "2026-12")).toMatchObject({ custom: true, card: { role_title: "Special" } });
   });
 });
 
@@ -144,5 +144,20 @@ describe("scheduling quarterly reviews", () => {
     expect(scheduleDue("2026-12-30")).toEqual({ label: "Q4 2026", dueDate: "2027-01-01" });
     expect(scheduleDue("2027-03-14")).toBeNull();
     expect(scheduleDue("2027-01-20")).toBeNull();
+  });
+});
+
+describe("a KPI list that changes partway", () => {
+  const kpi = (id: string, extra: object) => ({ id, label: id, source: "manual" as const, unit: "pct" as const, dir: "min" as const, targets: [1, 1, 1, 1], ...extra });
+  const ops = { id: "ops", title: "Ops", role_title: "", mission: "", auto_role: "admin", auto_title: null, kpis: [kpi("new", { from: "2027-01" }), kpi("old", { until: "2026-12" }), kpi("both", {})] };
+  it("shows each month its own KPIs", () => {
+    const ids = (m: string) => resolveCard({ role: "admin", title: null }, undefined, [ops], m).card!.kpis.map((k) => k.id);
+    expect(ids("2026-12")).toEqual(["old", "both"]);
+    expect(ids("2027-01")).toEqual(["new", "both"]);
+  });
+  it("keeps the months when the position is saved", () => {
+    const k = cleanCard(ops)!.kpis;
+    expect([k[0].from, k[1].until, k[2].from]).toEqual(["2027-01", "2026-12", undefined]);
+    expect(cleanCard({ kpis: [{ label: "x", from: "soon" }] })!.kpis[0].from).toBeUndefined();
   });
 });
