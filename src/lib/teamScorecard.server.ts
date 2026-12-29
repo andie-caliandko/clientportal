@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSocial } from "./services";
 import { createClient } from "./supabase/server";
-import { accountsScore, autoValues, healthAsOf, overallScore, quarterLabel, quarterMonths, resolveCard, scorecardScore, statusOf, type ClientRow, type KpiRow, type PersonRow, type ReportRow, type TaskRow, type Template } from "./teamScorecard";
+import { accountsScore, autoValues, enteredValue, forAccounts, healthAsOf, overallScore, quarterLabel, quarterMonths, resolveCard, scorecardScore, statusOf, type ClientRow, type KpiRow, type PersonRow, type ReportRow, type TaskRow, type Template } from "./teamScorecard";
 
 /** Everything the scorecards page needs for one month. RLS limits scorecards to the owner and shared admins. */
 export async function loadScorecards(agencyId: string, month: string, client?: SupabaseClient) {
@@ -14,7 +14,7 @@ export async function loadScorecards(agencyId: string, month: string, client?: S
   const [members, cards, months, clients, kpis, entries, tasks, reports, templates] = await Promise.all([
     supabase.from("agency_members").select("user_id, display_name, role, title, avatar_path").eq("agency_id", agencyId).order("display_name"),
     supabase.from("team_scorecards").select("user_id, role_title, mission, kpis, template_id, custom").eq("agency_id", agencyId),
-    supabase.from("team_scorecard_months").select("user_id, values, note").eq("agency_id", agencyId).eq("month", month),
+    supabase.from("team_scorecard_months").select("user_id, month, values, note").eq("agency_id", agencyId).gte("month", `${y}-01`).lte("month", month),
     supabase.from("clients").select("id, name, account_manager_id, archived_at, created_at, services, health_tracked").eq("agency_id", agencyId),
     supabase.from("kpis").select("*").eq("agency_id", agencyId),
     // Enough history to rate each account and compare with the month before.
@@ -25,11 +25,15 @@ export async function loadScorecards(agencyId: string, month: string, client?: S
   ]);
   const history = new Map<string, { week: string; value: number }[]>();
   for (const e of entries.data ?? []) history.set(e.kpi_id, [...(history.get(e.kpi_id) ?? []), { week: e.week, value: Number(e.value) }]);
+  // This year's entered numbers by person and month, for KPIs that add up over a quarter or year.
+  const entered = new Map<string, Map<string, Record<string, number | null>>>();
+  for (const r of months.data ?? []) entered.set(r.user_id, (entered.get(r.user_id) ?? new Map()).set(r.month, r.values ?? {}));
   return {
+    entered,
     members: (members.data ?? []) as { user_id: string; display_name: string; role: string; title: string | null; avatar_path: string | null }[],
     rows: new Map((cards.data ?? []).map((c) => [c.user_id, c as PersonRow])),
     templates: (templates.data ?? []).map((t) => ({ ...t, role_title: t.title })) as Template[],
-    months: new Map((months.data ?? []).map((r) => [r.user_id, { values: (r.values ?? {}) as Record<string, number | null>, note: r.note as string }])),
+    months: new Map((months.data ?? []).filter((r) => r.month === month).map((r) => [r.user_id, { values: (r.values ?? {}) as Record<string, number | null>, note: r.note as string }])),
     clients: (clients.data ?? []).map((c) => ({
       id: c.id, name: c.name, account_manager_id: c.account_manager_id, archived_at: c.archived_at, created_at: c.created_at,
       tracked: c.health_tracked !== false && isSocial(c.services),
@@ -45,11 +49,15 @@ export function scoresFor(d: Awaited<ReturnType<typeof loadScorecards>>, member:
   const { card, template, custom } = resolveCard(member, d.rows.get(member.user_id), d.templates);
   const end = nextMonthStart(month);
   const autos = { own: autoValues({ userId: member.user_id, month, today, scope: "own", ...d }), all: autoValues({ userId: member.user_id, month, today, scope: "all", ...d }) };
-  const entered = d.months.get(member.user_id)?.values ?? {};
-  const rows = (card?.kpis ?? []).map((k) => {
+  const entered = d.entered.get(member.user_id) ?? new Map<string, Record<string, number | null>>();
+  const managed = autos.own.accounts.value ?? 0;
+  const rows = (card?.kpis ?? []).map((base) => {
+    const k = forAccounts(base, managed);
     const auto = k.source === "manual" ? null : autos[k.scope ?? "own"][k.source];
-    const value = auto ? auto.value : entered[k.id] ?? null;
-    return { kpi: k, value, detail: auto?.detail ?? null, status: statusOf(k, value, month) };
+    const value = auto ? auto.value : enteredValue(k, entered, month);
+    const total = !k.period || k.period === "month" ? null
+      : `${value ?? 0} so far ${k.period === "year" ? `in ${month.slice(0, 4)}` : `in ${quarterLabel(month)}`}${k.period === "quarter_account" ? ` across ${managed} account${managed === 1 ? "" : "s"}` : ""}`;
+    return { kpi: k, value, entered: entered.get(month)?.[k.id] ?? null, detail: auto?.detail ?? total, status: statusOf(k, value, month) };
   });
   const health = healthAsOf(d.kpis, end);
   const accounts = d.clients.filter((c) => c.account_manager_id === member.user_id && !c.archived_at && c.created_at.slice(0, 10) < end);

@@ -14,6 +14,8 @@ export const SOURCES = [
   { id: "followers", label: "Follower growth this month (avg %)" },
   { id: "engagement", label: "Engagement growth this month (avg %)" },
   { id: "reports", label: "Monthly reports in by the 25th (%)" },
+  { id: "updates", label: "Monday & Friday updates all sent (%)" },
+  { id: "satisfaction", label: "Client satisfaction (out of 5)" },
   { id: "tasks", label: "Their tasks done on time (%)" },
   { id: "retention", label: "Clients kept this month (%)" },
   { id: "accounts", label: "Accounts managed" },
@@ -21,7 +23,18 @@ export const SOURCES = [
 export type Source = (typeof SOURCES)[number]["id"];
 export const sourceLabel = (s: string) => SOURCES.find((x) => x.id === s)?.label ?? s;
 
-export type Unit = "pct" | "count" | "yesno";
+export type Unit = "pct" | "count" | "yesno" | "score5";
+/** The kind of number each portal source gives. */
+export const unitFor = (s: Source): Unit => (s === "accounts" ? "count" : s === "satisfaction" ? "score5" : "pct");
+
+/** What an entered number counts toward. Without one, each month stands alone. */
+export const PERIODS = [
+  { id: "month", label: "Each month" },
+  { id: "quarter", label: "The quarter's total" },
+  { id: "quarter_account", label: "The quarter's total, per account" },
+  { id: "year", label: "The year's total" },
+] as const;
+export type Period = (typeof PERIODS)[number]["id"];
 
 export type TeamKpi = {
   id: string;
@@ -32,6 +45,8 @@ export type TeamKpi = {
   /** Their own accounts (the ones they're account manager on), or every active account. */
   scope?: "own" | "all";
   unit: Unit;
+  /** For entered numbers: whether months add up over the quarter or year. */
+  period?: Period;
   /** "min": hit it or beat it. "max": stay at or under it. */
   dir: "min" | "max";
   /** Q1 to Q4. Empty means no target that quarter (say, a baseline month). */
@@ -44,19 +59,36 @@ export type Card = { role_title: string; mission: string; kpis: TeamKpi[] };
 export const quarterOf = (month: string) => Math.ceil(Number(month.slice(5, 7)) / 3);
 export const targetFor = (k: TeamKpi, month: string) => k.targets[quarterOf(month) - 1] ?? null;
 
-export type Status = "hit" | "miss" | "open" | "none";
+export type Status = "hit" | "miss" | "open" | "none" | "progress";
 
-/** Whether this month's number meets this quarter's target. "open": no number yet. "none": no target. */
+/** Whether this month's number meets this quarter's target. "open": no number yet. "none": no target.
+ * "progress": a quarter or year total that isn't there yet, with months left in the quarter. */
 export function statusOf(k: TeamKpi, value: number | null | undefined, month: string): Status {
   const t = targetFor(k, month);
   if (t === null) return "none";
   if (value === null || value === undefined || !Number.isFinite(value)) return "open";
-  return k.dir === "max" ? (value <= t ? "hit" : "miss") : value >= t ? "hit" : "miss";
+  const met = k.dir === "max" ? value <= t : value >= t;
+  if (!met && k.dir === "min" && k.period && k.period !== "month" && Number(month.slice(5, 7)) % 3 !== 0) return "progress";
+  return met ? "hit" : "miss";
 }
+
+/** An entered KPI's number for the month: what was entered, or the quarter's or year's total so far. */
+export function enteredValue(k: TeamKpi, byMonth: Map<string, Record<string, number | null>>, month: string): number | null {
+  const months = !k.period || k.period === "month" ? [month]
+    : k.period === "year" ? Array.from({ length: Number(month.slice(5, 7)) }, (_, i) => `${month.slice(0, 4)}-${String(i + 1).padStart(2, "0")}`)
+    : quarterMonths(month);
+  const values = months.map((m) => byMonth.get(m)?.[k.id]).filter((v): v is number => typeof v === "number");
+  return values.length ? values.reduce((a, b) => a + b, 0) : null;
+}
+
+/** The KPI with its targets multiplied out for the accounts they manage, when the target is per account. */
+export const forAccounts = (k: TeamKpi, accounts: number): TeamKpi =>
+  k.period === "quarter_account" ? { ...k, targets: k.targets.map((t) => (t === null || !accounts ? null : t * accounts)) } : k;
 
 export const fmtValue = (k: Pick<TeamKpi, "unit">, v: number | null | undefined) =>
   v === null || v === undefined || !Number.isFinite(v) ? "—"
     : k.unit === "yesno" ? (v >= 1 ? "Yes" : "No")
+    : k.unit === "score5" ? `${Math.round(v * 100) / 100} out of 5`
     : k.unit === "pct" ? `${Math.round(v * 10) / 10}%`
     : v.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
@@ -157,6 +189,14 @@ export function autoValues(input: {
   const counted = theirs.filter((t) => t.status === "done" || t.due_at!.slice(0, 10) < input.today);
   const onTime = counted.filter((t) => t.status === "done" && t.completed_at && t.completed_at.slice(0, 10) <= t.due_at!.slice(0, 10));
 
+  // Mon/Fri updates: each weekly scorecard answer this month, where "All sent" is saved as 2.
+  const readings = (key: string) => kpis.filter((k) => k.template_key === key).flatMap((k) => k.history.filter((h) => h.week >= start && h.week < end).map((h) => h.value));
+  const updates = readings("updates");
+  const allSent = updates.filter((v) => v >= 2).length;
+  // Satisfaction is asked out of 10 on the monthly client check.
+  const satisfaction = readings("satisfaction");
+  const satisfied = avg(satisfaction);
+
   // Accounts active during the month that weren't archived by its end.
   const kept = active.filter((c) => !c.archived_at || c.archived_at.slice(0, 10) >= end);
 
@@ -168,6 +208,8 @@ export function autoValues(input: {
     followers: growth(kpis, month, isFollowers, "last"),
     engagement: growth(kpis, month, isEngagement, "avg"),
     reports: { value: pct(reported.length, tracked.length), detail: `${reported.length} of ${tracked.length} tracked accounts` },
+    updates: { value: pct(allSent, updates.length), detail: `${allSent} of ${updates.length} weekly check${updates.length === 1 ? "" : "s"} marked all sent` },
+    satisfaction: { value: satisfied === null ? null : satisfied / 2, detail: `${satisfaction.length} of ${tracked.length} tracked accounts asked` },
     tasks: { value: pct(onTime.length, counted.length), detail: `${onTime.length} of ${counted.length} tasks due this month` },
     retention: { value: pct(kept.length, active.length), detail: `${kept.length} of ${active.length} accounts kept` },
     accounts: { value: active.filter((c) => !c.archived_at).length, detail: scope === "all" ? "All active accounts" : "As account manager" },
@@ -194,7 +236,8 @@ export function cleanCard(v: unknown): Card | null {
       ...(x.group ? { group: String(x.group).slice(0, 80) } : {}),
       source: SOURCES.some((s) => s.id === x.source) ? (x.source as Source) : "manual",
       scope: x.scope === "all" ? "all" : "own",
-      unit: x.unit === "count" || x.unit === "yesno" ? x.unit : "pct",
+      unit: x.unit === "count" || x.unit === "yesno" || x.unit === "score5" ? x.unit : "pct",
+      ...(x.source === "manual" && x.period !== "month" && PERIODS.some((p) => p.id === x.period) ? { period: x.period as Period } : {}),
       dir: x.dir === "max" ? "max" : "min",
       targets: [0, 1, 2, 3].map((i) => num(targets[i])),
       ...(x.note ? { note: String(x.note).slice(0, 1000) } : {}),

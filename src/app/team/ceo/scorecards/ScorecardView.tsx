@@ -4,16 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import type { Rating } from "@/lib/health";
-import { fmtTarget, fmtValue, SOURCES, type Card, type Status, type TeamKpi } from "@/lib/teamScorecard";
+import { fmtTarget, fmtValue, PERIODS, SOURCES, unitFor, type Card, type Status, type TeamKpi } from "@/lib/teamScorecard";
 import { newId, Num, SaveNote, Text, type SaveState } from "../tracker/TrackerBits";
 import { deleteTemplate, saveCard, saveMonth, saveScorecardSharing, saveTemplate, setPosition } from "./actions";
 
-type Row = { kpi: TeamKpi; value: number | null; detail: string | null; status: Status };
+type Row = { kpi: TeamKpi; value: number | null; /** What was typed in for this month. */ entered: number | null; detail: string | null; status: Status };
 const STATUS: Record<Status, { cls: string; text: string }> = {
   hit: { cls: "ok", text: "On target" },
   miss: { cls: "crit", text: "Off target" },
   open: { cls: "warn", text: "To enter" },
   none: { cls: "info", text: "Tracking" },
+  progress: { cls: "info", text: "In progress" },
 };
 const RATING: Record<Rating, { cls: string; text: string }> = { green: { cls: "ok", text: "Green" }, yellow: { cls: "warn", text: "Yellow" }, red: { cls: "crit", text: "Red" } };
 
@@ -113,13 +114,16 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
                     <td>
                       {r.kpi.source === "manual" ? (
                         r.kpi.unit === "yesno" ? (
-                          <select className="input tsc-yesno" aria-label={`${r.kpi.label} this month`} defaultValue={r.value === null ? "" : r.value >= 1 ? "1" : "0"}
+                          <select className="input tsc-yesno" aria-label={`${r.kpi.label} this month`} defaultValue={r.entered === null ? "" : r.entered >= 1 ? "1" : "0"}
                             onChange={(e) => save(() => saveMonth(userId, month, { values: { [r.kpi.id]: e.target.value === "" ? null : Number(e.target.value) } }))}>
                             <option value="">—</option><option value="1">Yes</option><option value="0">No</option>
                           </select>
                         ) : (
-                          <Num label={`${r.kpi.label} this month`} value={r.value ?? undefined} placeholder="Enter"
-                            onSave={(n) => save(() => saveMonth(userId, month, { values: { [r.kpi.id]: n ?? null } }))} />
+                          <>
+                            <Num label={`${r.kpi.label} this month`} value={r.entered ?? undefined} placeholder="Enter"
+                              onSave={(n) => save(() => saveMonth(userId, month, { values: { [r.kpi.id]: n ?? null } }))} />
+                            {r.detail && <small className="note" style={{ display: "block" }}>{r.detail}</small>}
+                          </>
                         )
                       ) : (
                         <span className="tsc-auto" title={r.detail ?? undefined}>
@@ -227,7 +231,7 @@ export function EditCard({ mode, card, others, onDone, back }: { mode: Mode; car
             <div className="field tsc-wide"><label htmlFor={`k-l-${k.id}`}>KPI</label><input className="input" id={`k-l-${k.id}`} value={k.label} onChange={(e) => set(k.id, { label: e.target.value })} /></div>
             <div className="field"><label htmlFor={`k-g-${k.id}`}>Heading</label><input className="input" id={`k-g-${k.id}`} value={k.group ?? ""} placeholder="Optional" onChange={(e) => set(k.id, { group: e.target.value || undefined })} /></div>
             <div className="field"><label htmlFor={`k-s-${k.id}`}>Number comes from</label>
-              <select className="sel" id={`k-s-${k.id}`} value={k.source} onChange={(e) => set(k.id, { source: e.target.value as TeamKpi["source"], unit: e.target.value === "accounts" ? "count" : e.target.value === "manual" ? k.unit : "pct" })}>
+              <select className="sel" id={`k-s-${k.id}`} value={k.source} onChange={(e) => set(k.id, { source: e.target.value as TeamKpi["source"], period: undefined, unit: e.target.value === "manual" ? k.unit : unitFor(e.target.value as TeamKpi["source"]) })}>
                 {SOURCES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select></div>
             {k.source !== "manual" ? (
@@ -238,7 +242,13 @@ export function EditCard({ mode, card, others, onDone, back }: { mode: Mode; car
             ) : (
               <div className="field"><label htmlFor={`k-u-${k.id}`}>Kind of number</label>
                 <select className="sel" id={`k-u-${k.id}`} value={k.unit} onChange={(e) => set(k.id, { unit: e.target.value as TeamKpi["unit"] })}>
-                  <option value="pct">Percent</option><option value="count">Count</option><option value="yesno">Yes or no</option>
+                  <option value="pct">Percent</option><option value="count">Count</option><option value="yesno">Yes or no</option><option value="score5">Score out of 5</option>
+                </select></div>
+            )}
+            {k.source === "manual" && (
+              <div className="field"><label htmlFor={`k-p-${k.id}`}>Target is for</label>
+                <select className="sel" id={`k-p-${k.id}`} value={k.period ?? "month"} onChange={(e) => set(k.id, { period: e.target.value as TeamKpi["period"] })}>
+                  {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
                 </select></div>
             )}
             <div className="field"><label htmlFor={`k-d-${k.id}`}>Goal</label>

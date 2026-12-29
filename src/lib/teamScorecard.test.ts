@@ -106,3 +106,23 @@ describe("quarterly reviews", () => {
     expect(reviewDue("2026-11-02")).toBeNull();
   });
 });
+
+describe("quarter and year totals", () => {
+  const k = (period: "quarter" | "quarter_account" | "year", targets: number[]) => ({ id: "u", label: "x", source: "manual" as const, unit: "count" as const, dir: "min" as const, period, targets });
+  const months = new Map<string, Record<string, number | null>>([["2027-01", { u: 1 }], ["2027-03", { u: 1 }], ["2027-04", { u: 2 }]]);
+  it("adds up the months, and isn't a miss until the quarter's last month", async () => {
+    const { enteredValue, forAccounts, scorecardScore, statusOf } = await import("./teamScorecard");
+    const q = k("quarter", [3, 3, 3, 3]);
+    expect(enteredValue(q, months, "2027-02")).toBe(1);
+    expect(enteredValue(q, months, "2027-03")).toBe(2);
+    expect(enteredValue(q, months, "2027-04")).toBe(2);
+    expect(enteredValue(k("year", [1, 2, 3, 4]), months, "2027-04")).toBe(4);
+    expect(enteredValue(q, months, "2027-07")).toBeNull();
+    expect(statusOf(q, 1, "2027-02")).toBe("progress");
+    expect(statusOf(q, 2, "2027-03")).toBe("miss");
+    expect(statusOf(q, 3, "2027-01")).toBe("hit");
+    expect(scorecardScore(["progress", "hit"])).toBe(100);
+    expect(forAccounts(k("quarter_account", [1, 1, 1, 1]), 5).targets).toEqual([5, 5, 5, 5]);
+    expect(forAccounts(k("quarter_account", [1, 1, 1, 1]), 0).targets).toEqual([null, null, null, null]);
+  });
+});
