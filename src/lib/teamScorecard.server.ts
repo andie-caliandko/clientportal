@@ -83,17 +83,12 @@ export function quarterScores(loaded: Loaded[], months: string[], member: Member
 export function scorecardProps(loaded: Loaded[], months: string[], member: Member, today: string) {
   const d = loaded[loaded.length - 1], month = months[months.length - 1];
   const now = scoresFor(d, member, month, today);
-  const names = new Map(d.clients.map((c) => [c.id, c.name]));
   return {
     userId: member.user_id, month, name: member.display_name.split(" ")[0],
     card: now.card ?? { role_title: member.title ?? "", mission: "", kpis: [] },
     rows: now.rows,
     scores: { month: { scorecard: now.scorecard, accountsHealth: now.accountsHealth, overall: now.overall }, quarter: quarterScores(loaded, months, member, today), label: quarterLabel(month) },
     accounts: now.accounts.map((c) => ({ id: c.id, name: c.name, tracked: c.tracked, rating: now.health.get(c.id) ?? null })),
-    tasks: d.tasks.filter((t) => t.assignee_id === member.user_id).map((t) => {
-      const due = t.due_at!.slice(0, 10), done = t.status === "done";
-      return { title: t.title, due, done, late: done ? !!t.completed_at && t.completed_at.slice(0, 10) > due : due < today, client: t.client_id ? names.get(t.client_id) ?? null : null };
-    }),
   };
 }
 
@@ -147,6 +142,50 @@ export async function quarterlyReviewTasks(now = new Date()) {
       if (error) continue;
       created++;
       await notifyUser(a.id, null, a.owner_id, { kind: "task", title: `Time for ${first}'s ${due.label} review`, body: `Overall ${pct(overallScore(scorecard, accounts))} for the quarter.`, link });
+    }
+  }
+  return created;
+}
+
+/** From the 15th of a quarter's last month: which quarter's reviews to schedule, and by when. */
+export function scheduleDue(today: string): { label: string; dueDate: string } | null {
+  const [y, m, day] = today.split("-").map(Number);
+  if (m % 3 !== 0 || day < 15) return null;
+  // Due the 22nd, or two days out when this runs later than that.
+  return { label: quarterLabel(today.slice(0, 7)), dueDate: new Date(Date.UTC(y, m - 1, Math.max(22, day + 2))).toISOString().slice(0, 10) };
+}
+
+/** Daily: a "Schedule <quarter> reviews" task for the owner and every admin. Sent once per person per quarter. */
+export async function scheduleReviewTasks(now = new Date()) {
+  const { createAdminClient } = await import("./supabase/server");
+  const { dateAtHour } = await import("./approval");
+  const { notifyUser } = await import("./notifications");
+  const admin = createAdminClient();
+  const { data: agencies } = await admin.from("agencies").select("id, timezone, owner_id").not("owner_id", "is", null);
+  let created = 0;
+  for (const a of agencies ?? []) {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: a.timezone }).format(now);
+    const due = scheduleDue(today);
+    if (!due) continue;
+    const d = await loadScorecards(a.id, today.slice(0, 7), admin);
+    const first = (m: { display_name: string }) => m.display_name.split(" ")[0];
+    const reviewed = d.members.filter((m) => m.user_id !== a.owner_id && resolveCard(m, d.rows.get(m.user_id), d.templates).card);
+    if (!reviewed.length) continue;
+    const owner = d.members.find((m) => m.user_id === a.owner_id);
+    const title = `Schedule ${due.label} scorecard reviews`;
+    for (const who of d.members.filter((m) => m.user_id === a.owner_id || m.role === "admin")) {
+      const { count, error: failed } = await admin.from("tasks").select("id", { count: "exact", head: true }).eq("agency_id", a.id).eq("assignee_id", who.user_id).eq("title", title);
+      if (count || failed) continue;
+      const others = reviewed.filter((m) => m.user_id !== who.user_id).map(first).join(", ");
+      const own = who.user_id !== a.owner_id && reviewed.some((m) => m.user_id === who.user_id) ? `\nYour own review is with ${owner ? first(owner) : "the owner"}.` : "";
+      const { error } = await admin.from("tasks").insert({
+        agency_id: a.id, assignee_id: who.user_id, title, auto: true, source: "manual", created_by: a.owner_id,
+        note: `Put a time on the calendar for each review, in the first week of next quarter${others ? `: ${others}` : ""}.${own}\n\n${process.env.NEXT_PUBLIC_SITE_URL}/team/calendar`,
+        due_at: dateAtHour(due.dueDate, 17, a.timezone).toISOString(),
+      });
+      if (error) continue;
+      created++;
+      await notifyUser(a.id, null, who.user_id, { kind: "task", title: `Time to schedule ${due.label} reviews`, body: others || null, link: "/team/calendar" });
     }
   }
   return created;

@@ -2415,3 +2415,26 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
 }
 .scv-post { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .scv-post b { font-weight: 600; }
+.scv-two.scv-even, .scv-two.scv-review { align-items: stretch; }
+.scv-box { height: 400px; grid-template-rows: auto auto minmax(0, 1fr); align-content: stretch; }
+.scv-scroll { overflow-y: auto; min-height: 0; grid-row: 3; }
+.scv-mini { margin: 0; }
+.scv-mini button { font-size: .78rem; padding: .4em .9em; }
+.scv-compose { display: grid; gap: 8px; }
+.scv-compose .input { min-height: 0; height: 68px; font-size: .95rem; padding: .6em .8em; border-radius: 12px; }
+.scv-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.scv-notes li { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); display: grid; gap: 4px; }
+.scv-notes li.theirs { background: color-mix(in srgb, var(--sage) 45%, var(--surface)); }
+.scv-notes p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; }
+.scv-note-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.scv-note-head .linkbtn { margin-left: auto; }
+.scv-accounts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.scv-accounts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); font-size: .95rem; }
+.scv-docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.scv-docs li { display: grid; gap: 10px; }
+.scv-doc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.doc-embed { width: 100%; height: min(80vh, 820px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.doc-embed-img { display: block; max-width: 100%; height: auto; border-radius: 12px; }
+.scv-left { display: grid; gap: 16px; grid-template-rows: auto minmax(0, 1fr); }
+.panel.scv-mynotes { grid-template-rows: auto minmax(150px, 1fr); align-content: stretch; }
+.scv-mynotes textarea.input { height: 100%; }

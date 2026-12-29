@@ -90,8 +90,20 @@ export function Reviews({ userId, name, reviews, posts, quarters, start, today }
         </div>
       </section>
 
-      <div className="scv-two">
-        <div className="scv">
+      <section className="panel scv-post">
+        <div>
+          <b>{!posted ? `${name} can't see this review yet` : changed ? `${name} sees the version you posted ${stamp(posted.posted_at)}` : `Posted. ${name} can see this review`}</b>
+          <p className="note">{!posted ? "Posting shows everything on this page, including your notes." : changed ? "Your changes since then are hidden until you post them." : "If you change anything, it stays hidden until you post again."}</p>
+          {postError && <p className="error">{postError}</p>}
+        </div>
+        <div className="row" style={{ alignItems: "center" }}>
+          {posted && <button type="button" className="linkbtn note" disabled={posting} onClick={() => post(false)}>Take down</button>}
+          {(!posted || changed) && <button type="button" className="btn sm" disabled={posting} onClick={() => post(true)}>{posting ? "Posting…" : posted ? "Post changes" : `Post to ${name}`}</button>}
+        </div>
+      </section>
+
+      <div className="scv-two scv-review">
+        <div className="scv-left">
         <section className="panel">
           <div className="sec-head"><h2>To discuss</h2>{r.topics.length > 0 && <span className="note">{r.topics.filter((t) => t.done).length} of {r.topics.length} covered</span>}</div>
           <form className="scv-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
@@ -112,7 +124,7 @@ export function Reviews({ userId, name, reviews, posts, quarters, start, today }
             </ul>
           ) : <p className="note">Add topics as they come up during the quarter, then check them off when you meet.</p>}
         </section>
-        <section className="panel">
+        <section className="panel scv-mynotes">
           <h2><label htmlFor="rv-private_note">My notes</label></h2>
           <Text key={`${quarter}-notes`} id="rv-private_note" area label="My notes" value={r.private_note} placeholder={`Hidden from ${name} until you post the review`} onSave={(t) => save({ private_note: t })} />
         </section>
@@ -125,18 +137,6 @@ export function Reviews({ userId, name, reviews, posts, quarters, start, today }
           {box("next_steps", "Next steps", "What you agreed on for next quarter, and by when")}
         </section>
       </div>
-
-      <section className="panel scv-post">
-        <div>
-          <b>{!posted ? `${name} can't see this review yet` : changed ? `${name} sees the version you posted ${stamp(posted.posted_at)}` : `Posted. ${name} can see this review`}</b>
-          <p className="note">{!posted ? "Posting shows everything on this page, including your notes." : changed ? "Your changes since then are hidden until you post them." : "If you change anything, it stays hidden until you post again."}</p>
-          {postError && <p className="error">{postError}</p>}
-        </div>
-        <div className="row" style={{ alignItems: "center" }}>
-          {posted && <button type="button" className="linkbtn note" disabled={posting} onClick={() => post(false)}>Take down</button>}
-          {(!posted || changed) && <button type="button" className="btn sm" disabled={posting} onClick={() => post(true)}>{posting ? "Posting…" : posted ? "Post changes" : `Post to ${name}`}</button>}
-        </div>
-      </section>
     </div>
   );
 }

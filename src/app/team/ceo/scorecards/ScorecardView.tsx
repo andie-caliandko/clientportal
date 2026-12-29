@@ -6,7 +6,7 @@ import { useActionState, useState, useTransition } from "react";
 import { Modal } from "@/app/Modal";
 import type { Rating } from "@/lib/health";
 import { fmtTarget, fmtValue, PERIODS, SOURCES, unitFor, type Card, type Status, type TeamKpi } from "@/lib/teamScorecard";
-import { newId, Num, SaveNote, Text, type SaveState } from "../tracker/TrackerBits";
+import { newId, Num, SaveNote, type SaveState } from "../tracker/TrackerBits";
 import { deleteTemplate, saveMonth, saveOneShare, saveScorecardSharing, saveTemplate, setPosition } from "./actions";
 
 type Row = { kpi: TeamKpi; value: number | null; /** What was typed in for this month. */ entered: number | null; detail: string | null; status: Status };
@@ -23,8 +23,8 @@ type Scores = { scorecard: number | null; accountsHealth: number | null; overall
 const pctText = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
 const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" });
 
-export function ScorecardView({ userId, name, month, card, rows, note, accounts, tasks, position, positions = [], scores, readOnly = false }: {
-  /** Shared with this viewer: nothing to change, and no private notes. */
+export function ScorecardView({ userId, name, month, card, rows, accounts, children, position, positions = [], scores, readOnly = false }: {
+  /** Shared with this viewer: nothing to change, and nothing to enter. */
   readOnly?: boolean;
   userId: string;
   /** This month's scores, and the quarter so far (each month, and averaged). */
@@ -36,9 +36,9 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
   month: string;
   card: Card;
   rows: Row[];
-  note?: string;
+  /** Between the accounts and the setup: tasks, notes and documents. */
+  children?: React.ReactNode;
   accounts: { id: string; name: string; tracked: boolean; rating: Rating | null }[];
-  tasks: { title: string; due: string; done: boolean; late: boolean; client: string | null }[];
 }) {
   const router = useRouter();
   const [state, setState] = useState<SaveState>("idle");
@@ -49,8 +49,6 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
     if (!r.error) router.refresh();
   };
   const groups = [...new Set(rows.map((r) => r.kpi.group ?? ""))];
-  const late = tasks.filter((t) => t.late).length;
-  const other = tasks.filter((t) => !t.client && !t.done);
 
   const counted = rows.filter((r) => r.status === "hit" || r.status === "miss");
   const hit = counted.filter((r) => r.status === "hit").length;
@@ -101,42 +99,21 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
         {!rows.length && <p className="note">{readOnly ? "No KPIs yet." : `No position matches ${name} yet. Pick one under Position and mission below.`}</p>}
       </section>
 
-      <div className="scv-two">
-        <section className="panel">
-          <div className="sec-head"><h2>Accounts</h2><span className="note">{accounts.length}</span></div>
-          {accounts.length ? (
-            <ul className="list">
-              {accounts.map((a) => (
-                <li key={a.id}>
-                  <Link href={`/team/clients/${a.id}?tab=health`}><b>{a.name}</b></Link>
-                  <span className="r">{!a.tracked ? <span className="note">Not tracked</span> : a.rating ? <span className={`pill ${RATING[a.rating].cls}`}>{RATING[a.rating].text}</span> : <span className="note">No scorecard yet</span>}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="note">Not the account manager on any active clients.</p>}
-        </section>
+      <section className="panel">
+        <div className="sec-head"><h2>Accounts</h2><span className="note">{accounts.length}</span></div>
+        {accounts.length ? (
+          <ul className="scv-accounts">
+            {accounts.map((a) => (
+              <li key={a.id}>
+                <Link href={`/team/clients/${a.id}?tab=health`}><b>{a.name}</b></Link>
+                {!a.tracked ? <span className="note">Not tracked</span> : a.rating ? <span className={`pill ${RATING[a.rating].cls}`}>{RATING[a.rating].text}</span> : <span className="note">No scorecard yet</span>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="note">Not the account manager on any active clients.</p>}
+      </section>
 
-        <section className="panel">
-          <div className="sec-head"><h2>Tasks in {monthShort(month)}</h2><span className="note">{tasks.filter((t) => t.done).length} of {tasks.length} done</span></div>
-          {late > 0 && <p><span className="pill crit">{late} late or overdue</span></p>}
-          {other.length ? (
-            <>
-              <h3 className="eyebrow">Open, not for a client</h3>
-              <ul className="list">
-                {other.slice(0, 6).map((t, i) => <li key={i}>{t.title}<span className="r note">{t.late ? <span className="pill crit">Overdue</span> : new Date(`${t.due}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}</span></li>)}
-              </ul>
-            </>
-          ) : <p className="note">No open internal tasks.</p>}
-        </section>
-      </div>
-
-      {!readOnly && (
-        <section className="panel">
-          <h2><label htmlFor="tsc-note">Your notes for {monthShort(month)}</label></h2>
-          <Text id="tsc-note" area label="Notes for this month" value={note ?? ""} placeholder="Wins, what to work on, anything for the quarterly review. Only you see these."
-            onSave={(n) => save(() => saveMonth(userId, month, { note: n }))} />
-        </section>
-      )}
+      {children}
 
       {/* Setup, out of the way until it's needed. */}
       {(position || card.mission) && (
@@ -303,7 +280,7 @@ export function ShareOne({ person, admins, shared }: { person: { user_id: string
               setOpen(false);
             });
           }}>
-            <p className="note">They can view it but not change it, under Scorecards in their menu. Your notes for the month are never shown, and quarterly reviews show only once you post them. Untick someone to stop sharing.</p>
+            <p className="note">They can view it but not change it, under Scorecards in their menu. They also see the notes you post, but not private ones, and quarterly reviews once you post them. {person.name} can add their own notes too. Untick someone to stop sharing.</p>
             <fieldset className="checks">
               <legend>Who can view it</legend>
               <label><input type="checkbox" name="viewer" value={person.user_id} defaultChecked={shared.includes(person.user_id)} /> {person.name} (their own scorecard)</label>

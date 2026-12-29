@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isClientFacing, isOldApprovalReminder } from "@/lib/tasks";
 import { loadTeamDocs } from "@/lib/teamDocs";
 import type { Task } from "@/lib/types";
+import { DocPreview } from "../DocPreview";
 import { TaskCheck } from "../TaskMoves";
 
 export const dynamic = "force-dynamic";
@@ -110,14 +111,13 @@ export default async function Dashboard() {
       {docs.length > 0 && (
         <section className="panel" aria-labelledby="h-docs">
           <h2 id="h-docs">Your focus areas &amp; documents</h2>
-          <ul className="list">
-            {docs.map((d) => (
-              <li key={d.id}>
-                <span>{d.url ? <a href={d.url} target="_blank" rel="noreferrer"><b>{d.title}</b></a> : <b>{d.title}</b>}</span>
-                <span className="r note">Added {new Date(d.created_at).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" })}</span>
-              </li>
-            ))}
-          </ul>
+          {docs.map((d) => (
+            <details key={d.id} className="history-fold">
+              <summary><b>{d.title}</b><span className="note">Added {new Date(d.created_at).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" })} · open to read</span></summary>
+              <DocPreview title={d.title} fileName={d.file_name} url={d.url} />
+              {d.url && <p className="note" style={{ marginTop: 8 }}><a href={d.url} target="_blank" rel="noreferrer">Open in a new tab</a></p>}
+            </details>
+          ))}
         </section>
       )}
 

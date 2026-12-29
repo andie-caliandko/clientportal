@@ -4,11 +4,14 @@ import { MonthSwitch } from "@/app/MonthSwitch";
 import { canSeeScorecards } from "@/lib/ceo";
 import { requireTeam } from "@/lib/session";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { loadNotes, loadPersonTasks } from "@/lib/scorecardExtras";
 import { loadTeamDocs } from "@/lib/teamDocs";
 import type { PostedReview } from "@/lib/teamReviews";
 import { quarterMonths } from "@/lib/teamScorecard";
 import { loadScorecards, scorecardProps } from "@/lib/teamScorecard.server";
 import { PostedReviews } from "../ceo/scorecards/Reviews";
+import { NotesBox, TasksBox } from "../ceo/scorecards/NotesAndTasks";
+import { DocPreview } from "../DocPreview";
 import { ScorecardView } from "../ceo/scorecards/ScorecardView";
 
 export const dynamic = "force-dynamic";
@@ -46,20 +49,35 @@ export default async function SharedScorecards({ searchParams }: { searchParams:
     // Access is checked above; the numbers behind a scorecard aren't readable with the viewer's own login.
     const admin = createAdminClient();
     const months = quarterMonths(month);
-    const [loaded, { docs }] = await Promise.all([Promise.all(months.map((m) => loadScorecards(agency.id, m, admin))), loadTeamDocs(agency.id, person.user_id, admin)]);
+    const monthLabel = new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" });
+    const [loaded, { docs }, { notes }, tasks] = await Promise.all([
+      Promise.all(months.map((m) => loadScorecards(agency.id, m, admin))), loadTeamDocs(agency.id, person.user_id, admin),
+      // With their own login, so private notes never come back.
+      loadNotes(supabase, agency.id, person.user_id, month, userId), loadPersonTasks(supabase, agency.id, person.user_id, month, today),
+    ]);
     const full = loaded[loaded.length - 1].members.find((m) => m.user_id === person.user_id);
     if (!full) redirect("/team/home");
     card = (
       <>
-        <ScorecardView key={`${person.user_id}-${month}`} {...scorecardProps(loaded, months, full, today)} readOnly />
-        {docs.length > 0 && (
-          <section className="panel">
-            <h2>Focus areas &amp; documents</h2>
-            <ul className="list">
-              {docs.map((d) => <li key={d.id}>{d.url ? <a href={d.url} target="_blank" rel="noreferrer"><b>{d.title}</b></a> : <b>{d.title}</b>}</li>)}
-            </ul>
-          </section>
-        )}
+        <ScorecardView key={`${person.user_id}-${month}`} {...scorecardProps(loaded, months, full, today)} readOnly>
+          <div className="scv-two scv-even">
+            <TasksBox tasks={tasks} monthLabel={monthLabel} />
+            <NotesBox key={month} userId={person.user_id} name={person.display_name.split(" ")[0]} month={month} monthLabel={monthLabel} notes={notes} as={person.user_id === userId ? "person" : "viewer"} shared />
+          </div>
+          {docs.length > 0 && (
+            <section className="panel">
+              <h2>Focus areas &amp; documents</h2>
+              <ul className="scv-docs">
+                {docs.map((d) => (
+                  <li key={d.id}>
+                    <div className="scv-doc-head">{d.url ? <a href={d.url} target="_blank" rel="noreferrer"><b>{d.title}</b></a> : <b>{d.title}</b>}</div>
+                    <DocPreview title={d.title} fileName={d.file_name} url={d.url} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </ScorecardView>
       </>
     );
   }

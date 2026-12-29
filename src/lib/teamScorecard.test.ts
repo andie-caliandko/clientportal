@@ -136,3 +136,13 @@ describe("quarter and year totals", () => {
     expect(forAccounts(k("quarter_account", [1, 1, 1, 1]), 0).targets).toEqual([null, null, null, null]);
   });
 });
+
+describe("scheduling quarterly reviews", () => {
+  it("is due from the 15th of a quarter's last month", async () => {
+    const { scheduleDue } = await import("./teamScorecard.server");
+    expect(scheduleDue("2027-03-15")).toEqual({ label: "Q1 2027", dueDate: "2027-03-22" });
+    expect(scheduleDue("2026-12-30")).toEqual({ label: "Q4 2026", dueDate: "2027-01-01" });
+    expect(scheduleDue("2027-03-14")).toBeNull();
+    expect(scheduleDue("2027-01-20")).toBeNull();
+  });
+});

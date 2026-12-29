@@ -9,6 +9,8 @@ import { loadScorecards, quarterScores, scorecardProps, scoresFor } from "@/lib/
 import { loadTeamDocs } from "@/lib/teamDocs";
 import { quarterKey, quarterText, reviewQuarter, shiftQuarter, type PostedReview, type Review } from "@/lib/teamReviews";
 import { Reviews } from "./Reviews";
+import { loadNotes, loadPersonTasks } from "@/lib/scorecardExtras";
+import { NotesBox, TasksBox } from "./NotesAndTasks";
 import { TeamDocs } from "./TeamDocs";
 import { EditCard, ScorecardView, ShareOne, ShareScorecards } from "./ScorecardView";
 import { MonthSwitch } from "@/app/MonthSwitch";
@@ -77,6 +79,7 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
     const sharedWith = (shares ?? []).map((x) => x.viewer_id as string);
     const props = scorecardProps(all, months, person, today);
     const onReviews = sp.tab === "reviews";
+    const [notes, personTasks] = await Promise.all([loadNotes(supabase, agency.id, person.user_id, month, userId), loadPersonTasks(supabase, agency.id, person.user_id, month, today)]);
     const toDiscuss = (reviewsOf(person.user_id).find((r) => r.quarter === reviewFor(person.user_id))?.topics ?? []).filter((t) => !t.done).length;
     return (
       <section style={{ display: "grid", gap: 18 }}>
@@ -106,13 +109,18 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
         )
         ) : <>
         <ScorecardView key={`${person.user_id}-${month}`} {...props} card={resolved.card ?? { role_title: person.title ?? ROLE[person.role] ?? "", mission: "", kpis: [] }}
-          note={d.months.get(person.user_id)?.note ?? ""}
           position={{ id: resolved.template?.id ?? null, title: resolved.template?.title ?? null, custom: resolved.custom, picked: d.rows.get(person.user_id)?.template_id ?? null }}
-          positions={d.templates.map((t) => ({ id: t.id, title: t.title }))} />
+          positions={d.templates.map((t) => ({ id: t.id, title: t.title }))}>
+          <div className="scv-two scv-even">
+            <TasksBox tasks={personTasks} monthLabel={monthName(month).split(" ")[0]} />
+            {notes.missing ? <p className="readonly">Notes need migration 0071 run in Supabase.</p>
+              : <NotesBox key={month} userId={person.user_id} name={props.name} month={month} monthLabel={monthName(month).split(" ")[0]} notes={notes.notes} as="admin" shared={sharedWith.includes(person.user_id)} />}
+          </div>
         {missing ? <p className="readonly">Documents need migration 0068 run in Supabase.</p> : (
           <TeamDocs key={`docs-${person.user_id}`} agencyId={agency.id} person={{ user_id: person.user_id, name: props.name }} shared={sharedWith.includes(person.user_id)}
             others={samePosition.map((m) => ({ user_id: m.user_id, name: m.display_name }))} docs={docs} />
         )}
+        </ScorecardView>
         </>}
       </section>
     );

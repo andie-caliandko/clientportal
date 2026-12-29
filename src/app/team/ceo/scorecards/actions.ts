@@ -194,3 +194,38 @@ export async function unpostReview(userId: string, quarter: string): Promise<Res
   revalidatePath("/team", "layout");
   return { ok: "Taken down." };
 }
+
+/** Adds a note to a month: from an admin (posted, or private), or from the person on their own shared scorecard. */
+export async function addScorecardNote(userId: string, month: string, body: string, isPrivate: boolean): Promise<Result> {
+  const v = await requireTeam();
+  const text = body.trim().slice(0, 8000);
+  if (!text) return { error: "Write a note first." };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { error: "That couldn't be saved." };
+  const byAdmin = canSeeScorecards(v.agency, v.userId, v.member.role);
+  if (!byAdmin && userId !== v.userId) return { error: "You can only add notes to your own scorecard." };
+  const supabase = await createClient();
+  const { data: person } = await supabase.from("agency_members").select("display_name").eq("agency_id", v.agency.id).eq("user_id", userId).maybeSingle();
+  if (!person) return { error: "That couldn't be saved." };
+  // The database also checks this: their own name, and only once their scorecard is shared with them.
+  const { error } = await supabase.from("team_scorecard_notes").insert({ agency_id: v.agency.id, user_id: userId, month, author_id: v.userId, by_admin: byAdmin, private: byAdmin && isPrivate, body: text });
+  if (error) return { error: "That couldn't be saved. Try again." };
+  const link = `person=${userId}&month=${month}`;
+  if (!byAdmin) await notifyUser(v.agency.id, null, v.agency.owner_id ?? null, { kind: "message", title: `${person.display_name.split(" ")[0]} added a note to their scorecard`, body: text.slice(0, 140), link: `/team/ceo/scorecards?${link}` }, v.userId);
+  else if (!isPrivate) {
+    const { count } = await supabase.from("team_scorecard_shares").select("viewer_id", { count: "exact", head: true }).eq("agency_id", v.agency.id).eq("user_id", userId).eq("viewer_id", userId);
+    if (count) await notifyUser(v.agency.id, null, userId, { kind: "message", title: "New note on your scorecard", body: text.slice(0, 140), link: `/team/scorecards?${link}` }, v.userId);
+  }
+  revalidatePath("/team/ceo/scorecards");
+  revalidatePath("/team/scorecards");
+  return { ok: "Saved." };
+}
+
+/** Deletes a note you wrote. */
+export async function removeScorecardNote(id: string): Promise<Result> {
+  const v = await requireTeam();
+  const { error } = await (await createClient()).from("team_scorecard_notes").delete().eq("id", id).eq("agency_id", v.agency.id).eq("author_id", v.userId);
+  if (error) return { error: "That couldn't be deleted. Try again." };
+  revalidatePath("/team/ceo/scorecards");
+  revalidatePath("/team/scorecards");
+  return { ok: "Deleted." };
+}

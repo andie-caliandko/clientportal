@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Modal } from "@/app/Modal";
 import { createClient } from "@/lib/supabase/browser";
 import type { TeamDoc } from "@/lib/teamDocs";
+import { DocPreview } from "../../DocPreview";
 import { ConfirmButton } from "../../TeamForms";
 import { addTeamDocument, removeTeamDocument } from "./actions";
 
@@ -28,14 +29,17 @@ export function TeamDocs({ agencyId, person, others, docs, shared }: {
       </div>
       <p className="note">{person.name} sees these on their dashboard{shared ? "" : ", but not this scorecard unless you share it"}.</p>
       {docs.length > 0 && (
-        <ul className="list">
+        <ul className="scv-docs">
           {docs.map((d) => (
             <li key={d.id}>
+              <div className="scv-doc-head">
               <span>{d.url ? <a href={d.url} target="_blank" rel="noreferrer"><b>{d.title}</b></a> : <b>{d.title}</b>}<br /><span className="note">{d.file_name}</span></span>
               <form action={removeTeamDocument} className="r">
                 <input type="hidden" name="id" value={d.id} />
                 <ConfirmButton label="Remove" confirmLabel="Remove document?" />
               </form>
+              </div>
+              <DocPreview title={d.title} fileName={d.file_name} url={d.url} />
             </li>
           ))}
         </ul>
