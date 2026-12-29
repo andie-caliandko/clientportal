@@ -7,7 +7,7 @@ import { Modal } from "@/app/Modal";
 import type { Rating } from "@/lib/health";
 import { fmtTarget, fmtValue, PERIODS, SOURCES, unitFor, type Card, type Status, type TeamKpi } from "@/lib/teamScorecard";
 import { newId, Num, SaveNote, Text, type SaveState } from "../tracker/TrackerBits";
-import { deleteTemplate, saveCard, saveMonth, saveOneShare, saveScorecardSharing, saveTemplate, setPosition } from "./actions";
+import { deleteTemplate, saveMonth, saveOneShare, saveScorecardSharing, saveTemplate, setPosition } from "./actions";
 
 type Row = { kpi: TeamKpi; value: number | null; /** What was typed in for this month. */ entered: number | null; detail: string | null; status: Status };
 const STATUS: Record<Status, { cls: string; text: string }> = {
@@ -23,7 +23,7 @@ type Scores = { scorecard: number | null; accountsHealth: number | null; overall
 const pctText = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
 const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" });
 
-export function ScorecardView({ userId, name, month, card, rows, note, accounts, tasks, others = [], position, positions = [], scores, readOnly = false }: {
+export function ScorecardView({ userId, name, month, card, rows, note, accounts, tasks, position, positions = [], scores, readOnly = false }: {
   /** Shared with this viewer: nothing to change, and no private notes. */
   readOnly?: boolean;
   userId: string;
@@ -39,10 +39,8 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
   note?: string;
   accounts: { id: string; name: string; tracked: boolean; rating: Rating | null }[];
   tasks: { title: string; due: string; done: boolean; late: boolean; client: string | null }[];
-  others?: { user_id: string; name: string; card: Card }[];
 }) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
   const [state, setState] = useState<SaveState>("idle");
   const save = async (fn: () => Promise<{ error?: string }>) => {
     setState("saving");
@@ -54,148 +52,127 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
   const late = tasks.filter((t) => t.late).length;
   const other = tasks.filter((t) => !t.client && !t.done);
 
-  if (editing) return <EditCard mode={{ kind: "person", userId, name }} card={card} others={others} onDone={() => { setEditing(false); router.refresh(); }} />;
+  const counted = rows.filter((r) => r.status === "hit" || r.status === "miss");
+  const hit = counted.filter((r) => r.status === "hit").length;
+  const toEnter = rows.filter((r) => r.status === "open" && r.kpi.source === "manual").length;
+  // Each month so far, under the quarter's score.
+  const byMonth = (k: keyof Scores) => scores.quarter.each.length > 1 ? scores.quarter.each.map((e) => `${monthShort(e.month)} ${pctText(e[k])}`).join(" · ") : `${scores.label} so far`;
+  const set = (id: string, v: number | null) => save(() => saveMonth(userId, month, { values: { [id]: v } }));
 
   return (
-    <div className="trk">
+    <div className="scv">
       {!readOnly && <div className="trk-savebar"><SaveNote state={state} /></div>}
-      <section className="panel tsc-mission">
-        {position && <div className="row" style={{ justifyContent: "space-between", alignItems: "end" }}>
-          <div className="field" style={{ minWidth: 240 }}>
-            <label htmlFor="tsc-position">Position</label>
-            <select className="sel" id="tsc-position" value={position.custom ? "__own" : position.picked ?? ""}
-              onChange={(e) => {
-                if (e.target.value === "__own") return setEditing(true);
-                save(() => setPosition(userId, e.target.value || null));
-              }}>
-              <option value="">{position.title && !position.picked ? `${position.title} (matched automatically)` : "Match automatically"}</option>
-              {positions.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-              <option value="__own">Their own scorecard…</option>
-            </select>
-          </div>
-          <div className="row">
-            {position.id && !position.custom && <Link className="btn sm line" href={`/team/ceo/scorecards?position=${position.id}`}>Edit the {position.title} scorecard</Link>}
-            <button type="button" className="btn sm line" onClick={() => setEditing(true)}>{position.custom ? `Edit ${name}'s scorecard` : `Give ${name} their own`}</button>
-          </div>
-        </div>}
-        {position?.custom && <p className="note">{name} has their own scorecard, so changes to {position.title ? `the ${position.title} position` : "positions"} don&apos;t reach them. Pick a position above to switch back.</p>}
-        {!readOnly && !card.kpis.length && <p className="note">No position matches {name} yet. Pick one above, or give them their own scorecard.</p>}
-        <h2>{card.role_title || "Scorecard"}</h2>
-        {card.mission && <p className="tsc-mission-text">{card.mission}</p>}
+
+      <section className="scv-scores" aria-label={`Scores, ${scores.label}`}>
+        <div className="scv-main"><span>Overall, {scores.label}</span><b>{pctText(scores.quarter.overall)}</b><small>{byMonth("overall")}</small></div>
+        <div><span>Scorecard</span><b>{pctText(scores.quarter.scorecard)}</b><small>{byMonth("scorecard")}</small></div>
+        <div><span>Client accounts</span><b>{pctText(scores.quarter.accountsHealth)}</b><small>{byMonth("accountsHealth")}</small></div>
+        <div><span>On target in {monthShort(month)}</span><b>{hit}<i> of {counted.length}</i></b><small>{toEnter ? `${toEnter} still to enter` : "KPIs with a number"}</small></div>
       </section>
 
-      <section className="panel tsc-scorepanel" aria-label="Scores">
-        <div className="tsc-overall"><b>{pctText(scores.quarter.overall)}</b><span>Overall, {scores.label} so far</span></div>
-        <div className="tablewrap">
-          <table className="prc-table">
-            <thead><tr><th scope="col"><span className="sr">Score</span></th>{scores.quarter.each.map((e) => <th key={e.month} scope="col">{monthShort(e.month)}</th>)}<th scope="col">{scores.label}</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Scorecard (KPIs on target)</th>{scores.quarter.each.map((e) => <td key={e.month} className="kn">{pctText(e.scorecard)}</td>)}<td className="kn"><b>{pctText(scores.quarter.scorecard)}</b></td></tr>
-              <tr><th scope="row">Client accounts (health)</th>{scores.quarter.each.map((e) => <td key={e.month} className="kn">{pctText(e.accountsHealth)}</td>)}<td className="kn"><b>{pctText(scores.quarter.accountsHealth)}</b></td></tr>
-              <tr><th scope="row">Overall</th>{scores.quarter.each.map((e) => <td key={e.month} className="kn">{pctText(e.overall)}</td>)}<td className="kn"><b>{pctText(scores.quarter.overall)}</b></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="note tsc-scorenote">Scorecard: the share of KPIs with a target that are on target. Client accounts: the average health of the accounts {name} manages (green 100, yellow 50, red 0). Overall: the two averaged.</p>
-      </section>
-
-      <section className="panel">
-        <h2>KPIs this month</h2>
-        <div className="tablewrap">
-          <table className="prc-table tsc-kpis">
-            <thead><tr><th scope="col">KPI</th><th scope="col">Target this quarter</th><th scope="col">This month</th><th scope="col">Status</th></tr></thead>
-            <tbody>
-              {groups.map((g) => [
-                g ? <tr key={`g-${g}`} className="trk-sub"><th colSpan={4} scope="colgroup">{g}</th></tr> : null,
-                ...rows.filter((r) => (r.kpi.group ?? "") === g).map((r) => (
-                  <tr key={r.kpi.id}>
-                    <th scope="row">
-                      {r.kpi.label}
-                      {r.kpi.note && <small className="note">{r.kpi.note}</small>}
-                    </th>
-                    <td className="kn">{fmtTarget(r.kpi, month)}</td>
-                    <td>
-                      {r.kpi.source === "manual" && readOnly ? (
-                        <span className="tsc-auto"><b>{fmtValue(r.kpi, r.value)}</b>{r.detail && <small className="note">{r.detail}</small>}</span>
-                      ) : r.kpi.source === "manual" ? (
-                        r.kpi.unit === "yesno" ? (
+      <section className="panel scv-kpis">
+        <div className="sec-head"><h2>KPIs</h2><span className="note">{scores.label} goals</span></div>
+        {groups.map((g) => (
+          <div key={g || "all"} className="scv-group">
+            {g && <h3 className="eyebrow">{g}</h3>}
+            <ul>
+              {rows.filter((r) => (r.kpi.group ?? "") === g).map((r) => {
+                const sub = [r.detail, r.kpi.note].filter(Boolean).join(" · ");
+                return (
+                  <li key={r.kpi.id}>
+                    <div className="scv-name"><b>{r.kpi.label}</b>{sub && <small>{sub}</small>}</div>
+                    <div className="scv-value">
+                      {r.kpi.source !== "manual" || readOnly ? <b>{fmtValue(r.kpi, r.value)}</b>
+                        : r.kpi.unit === "yesno" ? (
                           <select className="input tsc-yesno" aria-label={`${r.kpi.label} this month`} defaultValue={r.entered === null ? "" : r.entered >= 1 ? "1" : "0"}
-                            onChange={(e) => save(() => saveMonth(userId, month, { values: { [r.kpi.id]: e.target.value === "" ? null : Number(e.target.value) } }))}>
-                            <option value="">—</option><option value="1">Yes</option><option value="0">No</option>
+                            onChange={(e) => set(r.kpi.id, e.target.value === "" ? null : Number(e.target.value))}>
+                            <option value="">Enter</option><option value="1">Yes</option><option value="0">No</option>
                           </select>
-                        ) : (
-                          <>
-                            <Num label={`${r.kpi.label} this month`} value={r.entered ?? undefined} placeholder="Enter"
-                              onSave={(n) => save(() => saveMonth(userId, month, { values: { [r.kpi.id]: n ?? null } }))} />
-                            {r.detail && <small className="note" style={{ display: "block" }}>{r.detail}</small>}
-                          </>
-                        )
-                      ) : (
-                        <span className="tsc-auto" title={r.detail ?? undefined}>
-                          <b>{fmtValue(r.kpi, r.value)}</b>
-                          <small className="note">From the portal{r.detail ? ` · ${r.detail}` : ""}</small>
-                        </span>
-                      )}
-                    </td>
-                    <td><span className={`pill ${STATUS[r.status].cls}`}>{STATUS[r.status].text}</span></td>
-                  </tr>
-                )),
-              ])}
-            </tbody>
-          </table>
-        </div>
+                        ) : <Num label={`${r.kpi.label} this month`} value={r.entered ?? undefined} placeholder="Enter" onSave={(n) => set(r.kpi.id, n ?? null)} />}
+                    </div>
+                    <div className="scv-goal">{r.status === "none" ? "No goal" : <>Goal <b>{fmtTarget(r.kpi, month)}</b></>}</div>
+                    <span className={`pill ${STATUS[r.status].cls}`}>{r.status === "open" && r.kpi.source !== "manual" ? "No data yet" : STATUS[r.status].text}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        {!rows.length && <p className="note">{readOnly ? "No KPIs yet." : `No position matches ${name} yet. Pick one under Position and mission below.`}</p>}
       </section>
 
-      <div className="trk-two">
+      <div className="scv-two">
         <section className="panel">
-          <h2>Accounts they manage</h2>
+          <div className="sec-head"><h2>Accounts</h2><span className="note">{accounts.length}</span></div>
           {accounts.length ? (
             <ul className="list">
               {accounts.map((a) => (
                 <li key={a.id}>
-                  <Link href={`/team/clients/${a.id}?tab=health`}>{a.name}</Link>
+                  <Link href={`/team/clients/${a.id}?tab=health`}><b>{a.name}</b></Link>
                   <span className="r">{!a.tracked ? <span className="note">Not tracked</span> : a.rating ? <span className={`pill ${RATING[a.rating].cls}`}>{RATING[a.rating].text}</span> : <span className="note">No scorecard yet</span>}</span>
                 </li>
               ))}
             </ul>
-          ) : <p className="note">They aren&apos;t account manager on any active clients.</p>}
+          ) : <p className="note">Not the account manager on any active clients.</p>}
         </section>
 
         <section className="panel">
-          <h2>Their tasks this month</h2>
-          <dl className="trk-dl">
-            <div><dt>Due this month</dt><dd>{tasks.length}</dd></div>
-            <div><dt>Done</dt><dd>{tasks.filter((t) => t.done).length}</dd></div>
-            <div><dt>Late or overdue</dt><dd>{late ? <span className="pill crit">{late}</span> : 0}</dd></div>
-          </dl>
-          <h3 className="eyebrow" style={{ margin: "12px 0 4px" }}>Other work (not for a client)</h3>
+          <div className="sec-head"><h2>Tasks in {monthShort(month)}</h2><span className="note">{tasks.filter((t) => t.done).length} of {tasks.length} done</span></div>
+          {late > 0 && <p><span className="pill crit">{late} late or overdue</span></p>}
           {other.length ? (
-            <ul className="list">
-              {other.slice(0, 8).map((t, i) => <li key={i}>{t.title}<span className="r note">{t.late ? <span className="pill crit">Overdue</span> : new Date(`${t.due}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}</span></li>)}
-            </ul>
-          ) : <p className="note">Nothing open.</p>}
+            <>
+              <h3 className="eyebrow">Open, not for a client</h3>
+              <ul className="list">
+                {other.slice(0, 6).map((t, i) => <li key={i}>{t.title}<span className="r note">{t.late ? <span className="pill crit">Overdue</span> : new Date(`${t.due}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}</span></li>)}
+              </ul>
+            </>
+          ) : <p className="note">No open internal tasks.</p>}
         </section>
       </div>
 
-      {!readOnly && <section className="panel">
-        <h2><label htmlFor="tsc-note">Notes for this month</label></h2>
-        <Text id="tsc-note" area label="Notes for this month" value={note ?? ""} placeholder="Wins, what to work on, anything for their quarterly review."
-          onSave={(n) => save(() => saveMonth(userId, month, { note: n }))} />
-      </section>}
+      {!readOnly && (
+        <section className="panel">
+          <h2><label htmlFor="tsc-note">Your notes for {monthShort(month)}</label></h2>
+          <Text id="tsc-note" area label="Notes for this month" value={note ?? ""} placeholder="Wins, what to work on, anything for the quarterly review. Only you see these."
+            onSave={(n) => save(() => saveMonth(userId, month, { note: n }))} />
+        </section>
+      )}
+
+      {/* Setup, out of the way until it's needed. */}
+      {(position || card.mission) && (
+        <details className="panel history-fold" open={!readOnly && !rows.length}>
+          <summary><h2>Position and mission</h2><span className="note">{card.role_title}</span></summary>
+          {card.mission && <p className="tsc-mission-text">{card.mission}</p>}
+          {position && (
+            <div className="row" style={{ alignItems: "end", justifyContent: "space-between" }}>
+              <div className="field" style={{ minWidth: 240 }}>
+                <label htmlFor="tsc-position">Position</label>
+                <select className="sel" id="tsc-position" value={position.picked ?? ""}
+                  onChange={(e) => save(() => setPosition(userId, e.target.value || null))}>
+                  <option value="">{position.title && !position.picked ? `${position.title} (matched automatically)` : "Match automatically"}</option>
+                  {positions.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                </select>
+              </div>
+              <div className="row">
+                {position.id && !position.custom && <Link className="btn sm line" href={`/team/ceo/scorecards?position=${position.id}`}>Edit the {position.title} scorecard</Link>}
+              </div>
+            </div>
+          )}
+          <p className="note">Scorecard is the share of KPIs on target. Client accounts is the average health of the accounts {name} manages (green 100, yellow 50, red 0). Overall averages the two.</p>
+        </details>
+      )}
     </div>
   );
 }
 
-type Mode =
-  | { kind: "person"; userId: string; name: string }
-  | { kind: "template"; id: string | null; auto_role: string | null; auto_title: string | null; people: number };
+type Mode = { id: string | null; auto_role: string | null; auto_title: string | null; people: number };
 
-/** Change a scorecard's name, mission and KPIs: a position's (for everyone in it) or one person's own. */
-export function EditCard({ mode, card, others, onDone, back }: { mode: Mode; card: Card; others: { user_id: string; name: string; card: Card }[]; onDone?: () => void; back?: string }) {
+/** Change a scorecard's name, mission and KPIs: for everyone in the position. */
+export function EditCard({ mode, card, back }: { mode: Mode; card: Card; back: string }) {
   const router = useRouter();
   const [c, setC] = useState(card);
-  const [auto, setAuto] = useState(mode.kind === "template" ? { role: mode.auto_role ?? "", title: mode.auto_title ?? "" } : { role: "", title: "" });
-  const finish = () => { if (onDone) onDone(); else if (back) { router.push(back); router.refresh(); } };
+  const [auto, setAuto] = useState({ role: mode.auto_role ?? "", title: mode.auto_title ?? "" });
+  const finish = () => { router.push(back); router.refresh(); };
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = (id: string, patch: Partial<TeamKpi>) => setC({ ...c, kpis: c.kpis.map((k) => (k.id === id ? { ...k, ...patch } : k)) });
@@ -203,26 +180,16 @@ export function EditCard({ mode, card, others, onDone, back }: { mode: Mode; car
     <div className="trk">
       <section className="panel" style={{ display: "grid", gap: 12 }}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "end" }}>
-          <div className="field" style={{ minWidth: 260 }}><label htmlFor="tsc-role">{mode.kind === "template" ? "Position" : "Scorecard name"}</label>
+          <div className="field" style={{ minWidth: 260 }}><label htmlFor="tsc-role">Position</label>
             <input className="input" id="tsc-role" value={c.role_title} onChange={(e) => setC({ ...c, role_title: e.target.value })} placeholder="Account Manager" /></div>
-          {mode.kind === "template" && <>
+          <>
             <div className="field"><label htmlFor="tsc-auto-role">Everyone with this role gets it</label>
               <select className="sel" id="tsc-auto-role" value={auto.role} onChange={(e) => setAuto({ ...auto, role: e.target.value })}>
                 <option value="">No one by role</option><option value="account_manager">Account managers</option><option value="admin">Admins</option><option value="creator">Creators</option>
               </select></div>
             <div className="field"><label htmlFor="tsc-auto-title">Or job titles that include</label>
               <input className="input" id="tsc-auto-title" value={auto.title} placeholder="Director of Op" onChange={(e) => setAuto({ ...auto, title: e.target.value })} /></div>
-          </>}
-          {others.length > 0 && (
-            <div className="field"><label htmlFor="tsc-copy">Start from</label>
-              <select className="sel" id="tsc-copy" value="" aria-label="Start from a position's scorecard" onChange={(e) => {
-                const o = others.find((x) => x.user_id === e.target.value);
-                if (o && (!c.kpis.length || confirm(`Replace this scorecard with a copy of ${o.name}'s?`))) setC({ ...o.card, kpis: o.card.kpis.map((k) => ({ ...k, id: newId() })) });
-              }}>
-                <option value="">Copy a position&apos;s scorecard…</option>
-                {others.map((o) => <option key={o.user_id} value={o.user_id}>{o.name}</option>)}
-              </select></div>
-          )}
+          </>
         </div>
         <div className="field"><label htmlFor="tsc-mission">Mission</label>
           <textarea className="input" id="tsc-mission" rows={3} value={c.mission} onChange={(e) => setC({ ...c, mission: e.target.value })} /></div>
@@ -281,14 +248,12 @@ export function EditCard({ mode, card, others, onDone, back }: { mode: Mode; car
       <div className="row">
         <button type="button" className="btn" disabled={pending} onClick={() => start(async () => {
           const clean = { ...c, kpis: c.kpis.filter((k) => k.label.trim()) };
-          const r = mode.kind === "template"
-            ? await saveTemplate(mode.id, { card: clean, auto_role: auto.role || null, auto_title: auto.title || null })
-            : await saveCard(mode.userId, clean);
+          const r = await saveTemplate(mode.id, { card: clean, auto_role: auto.role || null, auto_title: auto.title || null });
           if (r.error) return setError(r.error);
           finish();
-        })}>{pending ? "Saving…" : mode.kind === "template" ? (mode.people > 1 ? `Save for all ${mode.people}` : "Save position") : `Save ${mode.name}'s scorecard`}</button>
+        })}>{pending ? "Saving…" : mode.people > 1 ? `Save for all ${mode.people}` : "Save position"}</button>
         <button type="button" className="btn line" onClick={finish}>Cancel</button>
-        {mode.kind === "template" && mode.id && (
+        {mode.id && (
           <button type="button" className="linkbtn note" style={{ marginLeft: "auto" }} onClick={() => start(async () => {
             if (!confirm(`Remove the ${card.role_title} position? People in it keep their entered numbers but lose this scorecard.`)) return;
             const r = await deleteTemplate(mode.id!);
@@ -338,7 +303,7 @@ export function ShareOne({ person, admins, shared }: { person: { user_id: string
               setOpen(false);
             });
           }}>
-            <p className="note">They can view it but not change it, under Scorecards in their menu. Your notes for the month are never shown. Untick someone to stop sharing.</p>
+            <p className="note">They can view it but not change it, under Scorecards in their menu. Your notes for the month are never shown, and quarterly reviews show only once you post them. Untick someone to stop sharing.</p>
             <fieldset className="checks">
               <legend>Who can view it</legend>
               <label><input type="checkbox" name="viewer" value={person.user_id} defaultChecked={shared.includes(person.user_id)} /> {person.name} (their own scorecard)</label>

@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { canSeeScorecards, isOwner } from "@/lib/ceo";
 import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { cleanTopics, lastMonthOf, QUARTER } from "@/lib/teamReviews";
+import { notifyUser } from "@/lib/notifications";
+import { cleanTopics, lastMonthOf, postContent, QUARTER, quarterText, type PostedReview, type Review, type ReviewScores } from "@/lib/teamReviews";
 import { cleanCard, cleanValues, quarterMonths } from "@/lib/teamScorecard";
 import { loadScorecards, quarterScores } from "@/lib/teamScorecard.server";
 
@@ -14,18 +15,6 @@ async function requireViewer() {
   const v = await requireTeam();
   if (!canSeeScorecards(v.agency, v.userId, v.member.role)) throw new Error("Only the owner (and admins they share with) can do that.");
   return v;
-}
-
-/** A scorecard just for this person (instead of their position's). */
-export async function saveCard(userId: string, card: unknown): Promise<Result> {
-  const v = await requireViewer();
-  const clean = cleanCard(card);
-  if (!clean) return { error: "That couldn't be saved." };
-  const { error } = await (await createClient()).from("team_scorecards")
-    .upsert({ agency_id: v.agency.id, user_id: userId, ...clean, custom: true, updated_at: new Date().toISOString() });
-  if (error) return { error: "That couldn't be saved. Try again." };
-  revalidatePath("/team/ceo/scorecards");
-  return { ok: "Saved." };
 }
 
 /** Put someone in a position (or back to the automatic match), dropping any scorecard of their own. */
@@ -149,7 +138,7 @@ export async function saveOneShare(userId: string, viewers: string[]): Promise<R
 const REVIEW_TEXT = ["wins", "improve", "next_steps", "private_note"] as const;
 
 /** Saves part of someone's quarterly review. Setting the date also keeps the quarter's scores as they stand then. */
-export async function saveReview(userId: string, quarter: string, patch: { topics?: unknown; held_on?: string | null; shared?: boolean } & Partial<Record<(typeof REVIEW_TEXT)[number], string>>): Promise<Result> {
+export async function saveReview(userId: string, quarter: string, patch: { topics?: unknown; held_on?: string | null } & Partial<Record<(typeof REVIEW_TEXT)[number], string>>): Promise<Result & { scores?: ReviewScores | null }> {
   const v = await requireViewer();
   if (!QUARTER.test(quarter)) return { error: "That couldn't be saved." };
   const supabase = await createClient();
@@ -158,7 +147,6 @@ export async function saveReview(userId: string, quarter: string, patch: { topic
   const row: Record<string, unknown> = {};
   for (const k of REVIEW_TEXT) if (patch[k] !== undefined) row[k] = String(patch[k]).slice(0, 8000);
   if (patch.topics !== undefined) row.topics = cleanTopics(patch.topics);
-  if (patch.shared !== undefined) row.shared = patch.shared === true;
   if (patch.held_on !== undefined) {
     if (patch.held_on !== null && !/^\d{4}-\d{2}-\d{2}$/.test(patch.held_on)) return { error: "Pick the date you met." };
     row.held_on = patch.held_on;
@@ -177,6 +165,32 @@ export async function saveReview(userId: string, quarter: string, patch: { topic
   const { error } = await supabase.from("team_reviews").upsert({ agency_id: v.agency.id, user_id: userId, quarter, ...row, updated_at: new Date().toISOString() });
   if (error) return { error: "That couldn't be saved. Try again." };
   revalidatePath("/team/ceo/scorecards");
-  revalidatePath("/team/scorecards");
-  return { ok: "Saved." };
+  return { ok: "Saved.", ...("scores" in row ? { scores: row.scores as ReviewScores | null } : {}) };
+}
+
+/** Posts a review as it stands now, so the person can see it. Later edits stay hidden until it's posted again. */
+export async function postReview(userId: string, quarter: string): Promise<Result & { posted?: PostedReview }> {
+  const v = await requireViewer();
+  if (!QUARTER.test(quarter)) return { error: "That couldn't be posted." };
+  const supabase = await createClient();
+  const [{ data: review }, { data: before }] = await Promise.all([
+    supabase.from("team_reviews").select("*").eq("agency_id", v.agency.id).eq("user_id", userId).eq("quarter", quarter).maybeSingle(),
+    supabase.from("team_review_posts").select("quarter").eq("agency_id", v.agency.id).eq("user_id", userId).eq("quarter", quarter).maybeSingle(),
+  ]);
+  if (!review) return { error: "Add something to the review first." };
+  const posted: PostedReview = { quarter, posted_at: new Date().toISOString(), content: postContent(review as Review) };
+  const { error } = await supabase.from("team_review_posts").upsert({ agency_id: v.agency.id, user_id: userId, ...posted });
+  if (error) return { error: "That couldn't be posted. Try again." };
+  if (!before) await notifyUser(v.agency.id, null, userId, { kind: "message", title: `Your ${quarterText(quarter)} review is posted`, link: `/team/scorecards?person=${userId}&tab=reviews` }, v.userId);
+  revalidatePath("/team", "layout");
+  return { ok: "Posted.", posted };
+}
+
+/** Takes a posted review down. The working copy stays. */
+export async function unpostReview(userId: string, quarter: string): Promise<Result> {
+  const v = await requireViewer();
+  const { error } = await (await createClient()).from("team_review_posts").delete().eq("agency_id", v.agency.id).eq("user_id", userId).eq("quarter", quarter);
+  if (error) return { error: "That couldn't be taken down. Try again." };
+  revalidatePath("/team", "layout");
+  return { ok: "Taken down." };
 }

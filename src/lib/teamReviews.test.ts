@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTopics, lastMonthOf, quarterKey, reviewQuarter, shiftQuarter } from "./teamReviews";
+import { changedSince, cleanTopics, emptyReview, lastMonthOf, postContent, quarterKey, reviewQuarter, shiftQuarter } from "./teamReviews";
 
 describe("quarterly reviews", () => {
   it("moves between quarters", () => {
@@ -16,5 +16,13 @@ describe("quarterly reviews", () => {
   });
   it("cleans topics", () => {
     expect(cleanTopics([{ id: "a", text: " Hi ", done: true }, { text: "" }, null])).toEqual([{ id: "a", text: "Hi", done: true }]);
+  });
+  it("knows when a posted review has unposted changes", () => {
+    const r = { ...emptyReview("2026-Q4"), private_note: "Great quarter", topics: [{ id: "a", text: "Hi", done: false }] };
+    const posted = { quarter: "2026-Q4", posted_at: "", content: postContent(r) };
+    expect(posted.content.note).toBe("Great quarter");
+    expect(changedSince(r, posted)).toBe(false);
+    expect(changedSince({ ...r, private_note: "Draft" }, posted)).toBe(true);
+    expect(changedSince({ ...r, topics: [{ id: "a", text: "Hi", done: true }] }, posted)).toBe(true);
   });
 });

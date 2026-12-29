@@ -16,14 +16,15 @@ import { loadNotifications } from "@/lib/notificationsList";
 export default async function TeamLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   const { agency, member } = await requireTeam();
   const supabase = await createClient();
-  const [notes, { data: running }, { data: shares }] = await Promise.all([
+  const [notes, { data: running }, { data: shares }, { data: myPosts }] = await Promise.all([
     loadNotifications(),
     // A running timer shows in the top bar so it isn't forgotten.
     supabase.from("time_entries").select("started_at, description, clients(name)").eq("user_id", member.user_id).is("ended_at", null).maybeSingle(),
     supabase.from("team_scorecard_shares").select("user_id").eq("agency_id", agency.id).eq("viewer_id", member.user_id),
+    supabase.from("team_review_posts").select("quarter").eq("agency_id", agency.id).eq("user_id", member.user_id).limit(1),
   ]);
   const seesAll = canSeeScorecards(agency, member.user_id, member.role);
-  const sharedScorecards = !seesAll && (shares ?? []).some((s) => s.user_id === member.user_id || member.role === "admin");
+  const sharedScorecards = !seesAll && (!!myPosts?.length || (shares ?? []).some((s) => s.user_id === member.user_id || member.role === "admin"));
   return (
     <div className="ws">
       <aside className="side">

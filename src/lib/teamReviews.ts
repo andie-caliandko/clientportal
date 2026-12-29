@@ -3,14 +3,24 @@ import { quarterOf } from "./teamScorecard";
 /** Quarterly scorecard reviews: one per person per quarter ("2026-Q4"). */
 export type Topic = { id: string; text: string; done: boolean };
 export type ReviewScores = { scorecard: number | null; accountsHealth: number | null; overall: number | null };
-export type SharedReview = { quarter: string; held_on: string | null; topics: Topic[]; wins: string; improve: string; next_steps: string; scores: ReviewScores | null };
-export type Review = SharedReview & { private_note: string; shared: boolean };
+type Covered = { held_on: string | null; topics: Topic[]; wins: string; improve: string; next_steps: string; scores: ReviewScores | null };
+/** The working copy, which the person never sees. `private_note` is "My notes". */
+export type Review = Covered & { quarter: string; private_note: string };
+/** What the person sees: the review as it stood when it was posted. */
+export type PostedReview = { quarter: string; posted_at: string; content: Covered & { note: string } };
 
-/** Everything but the private note: what a shared review may show. */
-export const SHARED_REVIEW_COLUMNS = "quarter, held_on, topics, wins, improve, next_steps, scores";
+export const postContent = (r: Review): PostedReview["content"] => ({
+  held_on: r.held_on, topics: cleanTopics(r.topics), wins: r.wins, improve: r.improve, next_steps: r.next_steps, note: r.private_note, scores: r.scores,
+});
+/** Whether the review was changed after it was posted. */
+export function changedSince(r: Review, posted: PostedReview) {
+  const text = (c: PostedReview["content"]) => JSON.stringify([c.held_on, c.topics.map((t) => [t.text, t.done]), c.wins, c.improve, c.next_steps, c.note]);
+  return text(postContent(r)) !== text(posted.content);
+}
+
 export const QUARTER = /^\d{4}-Q[1-4]$/;
 
-export const emptyReview = (quarter: string): Review => ({ quarter, held_on: null, topics: [], wins: "", improve: "", next_steps: "", scores: null, private_note: "", shared: false });
+export const emptyReview = (quarter: string): Review => ({ quarter, held_on: null, topics: [], wins: "", improve: "", next_steps: "", scores: null, private_note: "" });
 export const quarterKey = (month: string) => `${month.slice(0, 4)}-Q${quarterOf(month)}`;
 export const quarterText = (q: string) => `${q.slice(5)} ${q.slice(0, 4)}`;
 export const shiftQuarter = (q: string, by: number) => {

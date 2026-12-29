@@ -2366,3 +2366,52 @@ button.dash-goal-check:hover { border-color: var(--primary); background: color-m
   html.printing-plan .pb-quarter, html.printing-plan .pb-col { border-color: #ccc; }
   html.printing-plan body { font-size: 10pt; }
 }
+
+/* A teammate's scorecard and their quarterly reviews */
+.scv { display: grid; gap: 16px; }
+.scv-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.scv-tabs .tabs { margin: 0; }
+.scv-scores { display: grid; grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr)); gap: 12px; }
+.scv-scores > div { background: var(--surface); box-shadow: var(--lift); border-radius: 16px; padding: 16px 18px; display: grid; gap: 6px; align-content: space-between; }
+.scv-scores > .scv-main { background: var(--soft); }
+.scv-scores span { font-family: var(--label); font-weight: 500; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.scv-scores b { font-family: var(--serif); font-weight: 400; font-size: 2.2rem; line-height: 1; color: var(--head); font-variant-numeric: tabular-nums; }
+.scv-scores .scv-main b { font-size: 3.2rem; }
+.scv-scores i { font-style: normal; font-size: 1.1rem; color: var(--ink-2); }
+.scv-scores small { font-size: .8rem; color: var(--ink-2); }
+.scv-kpis { gap: 20px; }
+.scv-kpis .sec-head, .scv .panel > .sec-head { margin-bottom: 0; }
+.scv .panel > .sec-head h2 { font-size: 1.35rem; }
+.scv-group { display: grid; gap: 4px; }
+.scv-group h3 { margin: 0; }
+.scv-group ul { list-style: none; margin: 0; padding: 0; }
+.scv-group li { display: grid; grid-template-columns: minmax(0, 1fr) 8.5em 9em 7em; align-items: center; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); }
+.scv-group li:first-child { border-top: 0; }
+.scv-group li > .pill { justify-self: end; }
+.scv-name { display: grid; gap: 1px; }
+.scv-name b { font-weight: 500; font-size: .98rem; }
+.scv-name small { font-size: .8rem; color: var(--ink-2); }
+.scv-value > b { font-family: var(--serif); font-weight: 400; font-size: 1.4rem; line-height: 1.1; color: var(--head); font-variant-numeric: tabular-nums; }
+.scv-value .input { width: 6em; padding: .4em .7em; font-size: .95rem; border-radius: 10px; }
+.scv-goal { font-size: .85rem; color: var(--ink-2); }
+.scv-goal b { font-weight: 600; color: var(--ink); }
+.scv-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.scv-review-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; border-radius: 18px; background: var(--soft); }
+.scv-review-bar h2 { font-size: 2rem; }
+.scv-review-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.scv-review-acts .sel, .scv-review-acts .input { width: auto; padding: .5em .8em; font-size: .92rem; border-radius: 10px; }
+.scv-add { display: flex; gap: 8px; align-items: center; }
+.scv-add .input { flex: 1; min-width: 0; }
+.scv-topics li { flex-wrap: nowrap; justify-content: space-between; }
+.scv-topics label { display: flex; align-items: baseline; gap: 10px; cursor: pointer; }
+.scv-topics .done span { text-decoration: line-through; color: var(--ink-2); }
+@media (max-width: 900px) { .scv-scores { grid-template-columns: 1fr 1fr; } .scv-two { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .scv-group li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+  .scv-name { grid-column: 1 / -1; }
+  .scv-value { grid-column: 1; }
+  .scv-group li > .pill { grid-row: 2; grid-column: 2; }
+  .scv-goal { grid-column: 1 / -1; }
+}
+.scv-post { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.scv-post b { font-weight: 600; }

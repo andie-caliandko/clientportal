@@ -138,7 +138,7 @@ export async function quarterlyReviewTasks(now = new Date()) {
       const scorecard = overallScore(...each.map((e) => e.scorecard));
       const accounts = overallScore(...each.map((e) => e.accountsHealth));
       const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
-      const link = `/team/ceo/scorecards?person=${member.user_id}&month=${due.months[due.months.length - 1]}#reviews`;
+      const link = `/team/ceo/scorecards?person=${member.user_id}&month=${due.months[due.months.length - 1]}&tab=reviews`;
       const { error } = await admin.from("tasks").insert({
         agency_id: a.id, assignee_id: a.owner_id, title, auto: true, source: "manual", created_by: a.owner_id,
         note: `${due.label}: scorecard ${pct(scorecard)} · client accounts ${pct(accounts)} · overall ${pct(overallScore(scorecard, accounts))}.\n\nGo over each KPI on their scorecard, then log it under Quarterly reviews:\n${process.env.NEXT_PUBLIC_SITE_URL}${link}`,

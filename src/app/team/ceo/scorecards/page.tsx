@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { quarterLabel, quarterMonths, resolveCard } from "@/lib/teamScorecard";
 import { loadScorecards, quarterScores, scorecardProps, scoresFor } from "@/lib/teamScorecard.server";
 import { loadTeamDocs } from "@/lib/teamDocs";
-import { quarterKey, quarterText, reviewQuarter, shiftQuarter, type Review } from "@/lib/teamReviews";
+import { quarterKey, quarterText, reviewQuarter, shiftQuarter, type PostedReview, type Review } from "@/lib/teamReviews";
 import { Reviews } from "./Reviews";
 import { TeamDocs } from "./TeamDocs";
 import { EditCard, ScorecardView, ShareOne, ShareScorecards } from "./ScorecardView";
@@ -19,7 +19,7 @@ const ROLE: Record<string, string> = { admin: "Admin", account_manager: "Account
 const pctText = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
 
 /** Each teammate's scorecard: KPIs by role, tied to the accounts they manage. The owner's, shared with chosen admins. */
-export default async function TeamScorecards({ searchParams }: { searchParams: Promise<{ person?: string; month?: string; position?: string }> }) {
+export default async function TeamScorecards({ searchParams }: { searchParams: Promise<{ person?: string; month?: string; position?: string; tab?: string }> }) {
   const { agency, userId, member } = await requireTeam();
   if (!canSeeScorecards(agency, userId, member.role)) redirect("/team");
   const sp = await searchParams;
@@ -36,7 +36,12 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
   const quarter = (m: (typeof team)[number]) => quarterScores(all, months, m, today);
   const here = (extra: string) => `/team/ceo/scorecards?${extra}`;
   // Quarterly reviews, for everyone (the overview) or one person.
-  const { data: reviewRows, error: noReviews } = await (await createClient()).from("team_reviews").select("*").eq("agency_id", agency.id);
+  const supabase = await createClient();
+  const [{ data: reviewRows, error: noReviews }, { data: postRows, error: noPosts }] = await Promise.all([
+    supabase.from("team_reviews").select("*").eq("agency_id", agency.id),
+    supabase.from("team_review_posts").select("user_id, quarter, content, posted_at").eq("agency_id", agency.id),
+  ]);
+  const postsOf = (id: string) => ((postRows ?? []) as (PostedReview & { user_id: string })[]).filter((p) => p.user_id === id);
   const reviewsOf = (id: string) => ((reviewRows ?? []) as (Review & { user_id: string })[]).filter((r) => r.user_id === id);
   const reviewFor = (id: string) => reviewQuarter(month, today, (q) => reviewsOf(id).some((r) => r.quarter === q && r.held_on));
   const person = sp.person ? team.find((m) => m.user_id === sp.person) : undefined;
@@ -57,8 +62,8 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
           <p className="eyebrow">Position scorecard{inIt.length ? ` · ${inIt.map((m) => m.display_name.split(" ")[0]).join(", ")}` : ""}</p>
           <h1 style={{ marginTop: 6 }}>{t ? t.title : "New position"}</h1>
         </div>
-        <EditCard key={sp.position} mode={{ kind: "template", id: t?.id ?? null, auto_role: t?.auto_role ?? null, auto_title: t?.auto_title ?? null, people: inIt.length }}
-          card={t ? { role_title: t.title, mission: t.mission, kpis: t.kpis } : { role_title: "", mission: "", kpis: [] }} others={[]}
+        <EditCard key={sp.position} mode={{ id: t?.id ?? null, auto_role: t?.auto_role ?? null, auto_title: t?.auto_title ?? null, people: inIt.length }}
+          card={t ? { role_title: t.title, mission: t.mission, kpis: t.kpis } : { role_title: "", mission: "", kpis: [] }}
           back={here(`month=${month}`)} />
       </section>
     );
@@ -68,39 +73,47 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
     const resolved = cardFor(person);
     const { docs, missing } = await loadTeamDocs(agency.id, person.user_id);
     const samePosition = team.filter((m) => m.user_id !== person.user_id && resolved.template && cardFor(m).template?.id === resolved.template.id);
-    const { data: shares } = await (await createClient()).from("team_scorecard_shares").select("viewer_id").eq("agency_id", agency.id).eq("user_id", person.user_id);
+    const { data: shares } = await supabase.from("team_scorecard_shares").select("viewer_id").eq("agency_id", agency.id).eq("user_id", person.user_id);
     const sharedWith = (shares ?? []).map((x) => x.viewer_id as string);
     const props = scorecardProps(all, months, person, today);
+    const onReviews = sp.tab === "reviews";
+    const toDiscuss = (reviewsOf(person.user_id).find((r) => r.quarter === reviewFor(person.user_id))?.topics ?? []).filter((t) => !t.done).length;
     return (
       <section style={{ display: "grid", gap: 18 }}>
         <Link href={here(`month=${month}`)} className="note">← All team scorecards</Link>
         <div className="top">
           <div>
-            <p className="eyebrow">{!isOwner(agency, userId) ? "Shared with you" : sharedWith.length ? "Shared" : "Only you"} · {monthName(month)} · Q{Math.ceil(Number(month.slice(5)) / 3)}</p>
+            <p className="eyebrow">{!isOwner(agency, userId) ? "Shared with you" : sharedWith.length ? "Shared" : "Only you"} · {resolved.card?.role_title || person.title || ROLE[person.role]}</p>
             <h1 style={{ marginTop: 6 }}>{person.display_name}</h1>
           </div>
-          <div className="row" style={{ alignItems: "center" }}>
             {isOwner(agency, userId) && !missing && (
               <ShareOne key={sharedWith.join()} person={{ user_id: person.user_id, name: props.name }} shared={sharedWith}
                 admins={d.members.filter((m) => m.role === "admin" && m.user_id !== userId && m.user_id !== person.user_id).map((m) => ({ user_id: m.user_id, name: m.display_name }))} />
             )}
-            {monthNav(`person=${person.user_id}&`)}
-          </div>
         </div>
+        <div className="scv-tabs">
+          <div className="tabs" role="tablist" aria-label={`${props.name}'s scorecard`}>
+            <Link href={here(`person=${person.user_id}&month=${month}`)} role="tab" aria-selected={!onReviews}>Scorecard</Link>
+            <Link href={here(`person=${person.user_id}&month=${month}&tab=reviews`)} role="tab" aria-selected={onReviews}>Quarterly reviews{toDiscuss ? ` (${toDiscuss})` : ""}</Link>
+          </div>
+          {!onReviews && monthNav(`person=${person.user_id}&`)}
+        </div>
+        {onReviews ? (
+          noReviews || noPosts ? <p className="readonly">Quarterly reviews need migration 0070 run in Supabase.</p> : (
+          <Reviews key={`reviews-${person.user_id}-${month}`} userId={person.user_id} name={props.name} today={today} start={reviewFor(person.user_id)}
+            reviews={reviewsOf(person.user_id)} posts={postsOf(person.user_id)}
+            quarters={[...new Set([...[1, 0, -1, -2, -3, -4].map((n) => shiftQuarter(quarterKey(month), n)), ...reviewsOf(person.user_id).map((r) => r.quarter)])].sort().reverse()} />
+        )
+        ) : <>
         <ScorecardView key={`${person.user_id}-${month}`} {...props} card={resolved.card ?? { role_title: person.title ?? ROLE[person.role] ?? "", mission: "", kpis: [] }}
           note={d.months.get(person.user_id)?.note ?? ""}
           position={{ id: resolved.template?.id ?? null, title: resolved.template?.title ?? null, custom: resolved.custom, picked: d.rows.get(person.user_id)?.template_id ?? null }}
-          positions={d.templates.map((t) => ({ id: t.id, title: t.title }))}
-          others={d.templates.map((t) => ({ user_id: t.id, name: t.title, card: { role_title: t.title, mission: t.mission, kpis: t.kpis } }))} />
-        {noReviews ? <p className="readonly">Quarterly reviews need migration 0069 run in Supabase.</p> : (
-          <Reviews key={`reviews-${person.user_id}-${month}`} userId={person.user_id} name={props.name} today={today} start={reviewFor(person.user_id)}
-            reviews={reviewsOf(person.user_id)} scorecardShared={sharedWith.includes(person.user_id)}
-            quarters={[...new Set([...[1, 0, -1, -2, -3, -4].map((n) => shiftQuarter(quarterKey(month), n)), ...reviewsOf(person.user_id).map((r) => r.quarter)])].sort().reverse()} />
-        )}
+          positions={d.templates.map((t) => ({ id: t.id, title: t.title }))} />
         {missing ? <p className="readonly">Documents need migration 0068 run in Supabase.</p> : (
           <TeamDocs key={`docs-${person.user_id}`} agencyId={agency.id} person={{ user_id: person.user_id, name: props.name }} shared={sharedWith.includes(person.user_id)}
             others={samePosition.map((m) => ({ user_id: m.user_id, name: m.display_name }))} docs={docs} />
         )}
+        </>}
       </section>
     );
   }
@@ -163,7 +176,7 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
               const left = (r?.topics ?? []).filter((t) => !t.done).length;
               return (
                 <li key={m.user_id}>
-                  <span><Link href={`${here(`person=${m.user_id}&month=${month}`)}#reviews`}><b>{m.display_name}</b></Link> <span className="note">· {quarterText(q)}{left ? ` · ${left} to discuss` : ""}</span></span>
+                  <span><Link href={here(`person=${m.user_id}&month=${month}&tab=reviews`)}><b>{m.display_name}</b></Link> <span className="note">· {quarterText(q)}{left ? ` · ${left} to discuss` : ""}</span></span>
                   <span className="r">{r?.held_on ? <span className="pill ok">Done</span> : <span className="pill info">Not held yet</span>}</span>
                 </li>
               );
