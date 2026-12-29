@@ -7,6 +7,8 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { loadTeamDocs } from "@/lib/teamDocs";
 import { quarterMonths } from "@/lib/teamScorecard";
 import { loadScorecards, scorecardProps } from "@/lib/teamScorecard.server";
+import { SHARED_REVIEW_COLUMNS, type SharedReview } from "@/lib/teamReviews";
+import { SharedReviews } from "../ceo/scorecards/Reviews";
 import { ScorecardView } from "../ceo/scorecards/ScorecardView";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +32,8 @@ export default async function SharedScorecards({ searchParams }: { searchParams:
   const person = people.find((m) => m.user_id === sp.person) ?? people.find((m) => m.user_id === userId) ?? people[0];
   if (!person) redirect("/team/home");
   const { docs } = await loadTeamDocs(agency.id, person.user_id, admin);
+  // Only reviews marked to show, and never the private note.
+  const { data: reviews } = await admin.from("team_reviews").select(SHARED_REVIEW_COLUMNS).eq("agency_id", agency.id).eq("user_id", person.user_id).eq("shared", true).order("quarter", { ascending: false });
   return (
     <section style={{ display: "grid", gap: 18 }}>
       <div className="top">
@@ -45,6 +49,7 @@ export default async function SharedScorecards({ searchParams }: { searchParams:
         </nav>
       )}
       <ScorecardView key={`${person.user_id}-${month}`} {...scorecardProps(loaded, months, person, today)} readOnly />
+      <SharedReviews reviews={(reviews ?? []) as unknown as SharedReview[]} />
       {docs.length > 0 && (
         <section className="panel">
           <h2>Focus areas &amp; documents</h2>

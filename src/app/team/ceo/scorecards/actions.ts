@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { canSeeScorecards, isOwner } from "@/lib/ceo";
 import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { cleanCard, cleanValues } from "@/lib/teamScorecard";
+import { cleanTopics, lastMonthOf, QUARTER } from "@/lib/teamReviews";
+import { cleanCard, cleanValues, quarterMonths } from "@/lib/teamScorecard";
+import { loadScorecards, quarterScores } from "@/lib/teamScorecard.server";
 
 type Result = { error?: string; ok?: string };
 
@@ -141,5 +143,40 @@ export async function saveOneShare(userId: string, viewers: string[]): Promise<R
     if (failed) return { error: "That couldn't be saved. Try again." };
   }
   revalidatePath("/team", "layout");
+  return { ok: "Saved." };
+}
+
+const REVIEW_TEXT = ["wins", "improve", "next_steps", "private_note"] as const;
+
+/** Saves part of someone's quarterly review. Setting the date also keeps the quarter's scores as they stand then. */
+export async function saveReview(userId: string, quarter: string, patch: { topics?: unknown; held_on?: string | null; shared?: boolean } & Partial<Record<(typeof REVIEW_TEXT)[number], string>>): Promise<Result> {
+  const v = await requireViewer();
+  if (!QUARTER.test(quarter)) return { error: "That couldn't be saved." };
+  const supabase = await createClient();
+  const { data: member } = await supabase.from("agency_members").select("user_id").eq("agency_id", v.agency.id).eq("user_id", userId).maybeSingle();
+  if (!member) return { error: "That couldn't be saved." };
+  const row: Record<string, unknown> = {};
+  for (const k of REVIEW_TEXT) if (patch[k] !== undefined) row[k] = String(patch[k]).slice(0, 8000);
+  if (patch.topics !== undefined) row.topics = cleanTopics(patch.topics);
+  if (patch.shared !== undefined) row.shared = patch.shared === true;
+  if (patch.held_on !== undefined) {
+    if (patch.held_on !== null && !/^\d{4}-\d{2}-\d{2}$/.test(patch.held_on)) return { error: "Pick the date you met." };
+    row.held_on = patch.held_on;
+    row.scores = null;
+    if (patch.held_on) {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: v.agency.timezone }).format(new Date());
+      const months = quarterMonths(lastMonthOf(quarter)).filter((m) => m <= today.slice(0, 7));
+      const loaded = await Promise.all(months.map((m) => loadScorecards(v.agency.id, m)));
+      const person = loaded[0]?.members.find((m) => m.user_id === userId);
+      if (person) {
+        const { scorecard, accountsHealth, overall } = quarterScores(loaded, months, person, today);
+        row.scores = { scorecard, accountsHealth, overall };
+      }
+    }
+  }
+  const { error } = await supabase.from("team_reviews").upsert({ agency_id: v.agency.id, user_id: userId, quarter, ...row, updated_at: new Date().toISOString() });
+  if (error) return { error: "That couldn't be saved. Try again." };
+  revalidatePath("/team/ceo/scorecards");
+  revalidatePath("/team/scorecards");
   return { ok: "Saved." };
 }
