@@ -23,7 +23,7 @@ type Scores = { scorecard: number | null; accountsHealth: number | null; overall
 const pctText = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
 const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" });
 
-export function ScorecardView({ userId, name, month, card, rows, accounts, children, position, positions = [], scores, readOnly = false }: {
+export function ScorecardView({ userId, name, month, card, rows, accounts, teamWide, children, position, positions = [], scores, readOnly = false }: {
   /** Shared with this viewer: nothing to change, and nothing to enter. */
   readOnly?: boolean;
   userId: string;
@@ -38,6 +38,8 @@ export function ScorecardView({ userId, name, month, card, rows, accounts, child
   rows: Row[];
   /** Between the accounts and the setup: tasks, notes and documents. */
   children?: React.ReactNode;
+  /** Scored on every client rather than the ones they manage. */
+  teamWide?: boolean;
   accounts: { id: string; name: string; tracked: boolean; rating: Rating | null }[];
 }) {
   const router = useRouter();
@@ -65,7 +67,7 @@ export function ScorecardView({ userId, name, month, card, rows, accounts, child
       <section className="scv-scores" aria-label={`Scores, ${scores.label}`}>
         <div className="scv-main"><span>Overall, {scores.label}</span><b>{pctText(scores.quarter.overall)}</b><small>{byMonth("overall")}</small></div>
         <div><span>Scorecard</span><b>{pctText(scores.quarter.scorecard)}</b><small>{byMonth("scorecard")}</small></div>
-        <div><span>Client accounts</span><b>{pctText(scores.quarter.accountsHealth)}</b><small>{byMonth("accountsHealth")}</small></div>
+        <div><span>Client accounts{teamWide ? ", whole team" : ""}</span><b>{pctText(scores.quarter.accountsHealth)}</b><small>{byMonth("accountsHealth")}</small></div>
         <div><span>On target in {monthShort(month)}</span><b>{hit}<i> of {withGoal}</i></b><small>{counted.length} scored so far{toEnter ? ` · ${toEnter} to enter` : ""}</small></div>
       </section>
 
@@ -101,7 +103,7 @@ export function ScorecardView({ userId, name, month, card, rows, accounts, child
       </section>
 
       <section className="panel">
-        <div className="sec-head"><h2>Accounts</h2><span className="note">{accounts.length}</span></div>
+        <div className="sec-head"><h2>{teamWide ? "All team accounts" : "Accounts"}</h2><span className="note">{accounts.length}</span></div>
         {accounts.length ? (
           <ul className="scv-accounts">
             {accounts.map((a) => (
@@ -111,7 +113,7 @@ export function ScorecardView({ userId, name, month, card, rows, accounts, child
               </li>
             ))}
           </ul>
-        ) : <p className="note">Not the account manager on any active clients.</p>}
+        ) : <p className="note">{teamWide ? "No active clients." : "Not the account manager on any active clients."}</p>}
       </section>
 
       {children}
@@ -136,7 +138,7 @@ export function ScorecardView({ userId, name, month, card, rows, accounts, child
               </div>
             </div>
           )}
-          <p className="note">Scorecard is the share of KPIs on target. Client accounts is the average health of the accounts {name} manages (green 100, yellow 50, red 0). Overall averages the two.</p>
+          <p className="note">Scorecard is the share of KPIs on target. Client accounts is the average health of {teamWide ? "every client on the team" : `the accounts ${name} manages`} (green 100, yellow 50, red 0). Overall averages the two.</p>
         </details>
       )}
     </div>

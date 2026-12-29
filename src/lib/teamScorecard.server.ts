@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSocial } from "./services";
 import { createClient } from "./supabase/server";
-import { accountsScore, autoValues, enteredValue, forAccounts, healthAsOf, overallScore, quarterLabel, quarterMonths, resolveCard, scorecardScore, statusOf, type ClientRow, type KpiRow, type PersonRow, type ReportRow, type TaskRow, type Template } from "./teamScorecard";
+import { accountsScore, autoValues, coversTeam, enteredValue, forAccounts, healthAsOf, overallScore, quarterLabel, quarterMonths, resolveCard, scorecardScore, statusOf, type ClientRow, type KpiRow, type PersonRow, type ReportRow, type TaskRow, type Template } from "./teamScorecard";
 
 /** Everything the scorecards page needs for one month. RLS limits scorecards to the owner and shared admins. */
 export async function loadScorecards(agencyId: string, month: string, client?: SupabaseClient) {
@@ -60,10 +60,12 @@ export function scoresFor(d: Awaited<ReturnType<typeof loadScorecards>>, member:
     return { kpi: k, value, entered: entered.get(month)?.[k.id] ?? null, detail: auto?.detail ?? total, status: statusOf(k, value, month) };
   });
   const health = healthAsOf(d.kpis, end);
-  const accounts = d.clients.filter((c) => c.account_manager_id === member.user_id && !c.archived_at && c.created_at.slice(0, 10) < end);
+  // Someone responsible for the whole team is scored on every client; everyone else on the ones they manage.
+  const teamWide = coversTeam(card);
+  const accounts = d.clients.filter((c) => (teamWide || c.account_manager_id === member.user_id) && !c.archived_at && c.created_at.slice(0, 10) < end);
   const scorecard = scorecardScore(rows.map((r) => r.status));
   const accountsHealth = accountsScore(accounts.filter((c) => c.tracked).map((c) => health.get(c.id)));
-  return { card, template, custom, rows, accounts, health, scorecard, accountsHealth, overall: overallScore(scorecard, accountsHealth) };
+  return { card, template, custom, rows, accounts, teamWide, health, scorecard, accountsHealth, overall: overallScore(scorecard, accountsHealth) };
 }
 
 type Loaded = Awaited<ReturnType<typeof loadScorecards>>;
@@ -87,6 +89,7 @@ export function scorecardProps(loaded: Loaded[], months: string[], member: Membe
     userId: member.user_id, month, name: member.display_name.split(" ")[0],
     card: now.card ?? { role_title: member.title ?? "", mission: "", kpis: [] },
     rows: now.rows,
+    teamWide: now.teamWide,
     scores: { month: { scorecard: now.scorecard, accountsHealth: now.accountsHealth, overall: now.overall }, quarter: quarterScores(loaded, months, member, today), label: quarterLabel(month) },
     accounts: now.accounts.map((c) => ({ id: c.id, name: c.name, tracked: c.tracked, rating: now.health.get(c.id) ?? null })),
   };

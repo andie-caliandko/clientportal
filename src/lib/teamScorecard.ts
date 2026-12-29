@@ -88,6 +88,9 @@ export function enteredValue(k: TeamKpi, byMonth: Map<string, Record<string, num
   return values.length ? values.reduce((a, b) => a + b, 0) : null;
 }
 
+/** Whether someone answers for every client's health, not just their own accounts': their health KPIs cover every account. */
+export const coversTeam = (card: Card | null) => !!card?.kpis.some((k) => k.source.startsWith("health_") && k.scope === "all");
+
 /** The KPI with its targets multiplied out for the accounts it covers, when the target is per account. */
 export const forAccounts = (k: TeamKpi, accounts: number): TeamKpi =>
   k.period === "quarter_account" ? { ...k, targets: k.targets.map((t) => (t === null || !accounts ? null : t * accounts)) } : k;

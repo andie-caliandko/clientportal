@@ -152,7 +152,7 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
             <Link key={m.user_id} href={here(`person=${m.user_id}&month=${month}`)} className="panel tsc-card">
               <div className="tsc-head">
                 <h2>{m.display_name}</h2>
-                <p className="note">{card?.role_title || m.title || ROLE[m.role]}{cardFor(m).custom ? " (their own)" : ""} · {accounts.length} account{accounts.length === 1 ? "" : "s"}</p>
+                <p className="note">{card?.role_title || m.title || ROLE[m.role]}{cardFor(m).custom ? " (their own)" : ""} · {now.teamWide ? "all " : ""}{accounts.length} account{accounts.length === 1 ? "" : "s"}</p>
               </div>
               <div className="tsc-overall"><b>{pctText(q.overall)}</b><span>Overall, {quarterLabel(month)} so far</span></div>
               <div className="tsc-parts">

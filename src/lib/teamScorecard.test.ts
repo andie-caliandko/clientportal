@@ -161,3 +161,14 @@ describe("a KPI list that changes partway", () => {
     expect(cleanCard({ kpis: [{ label: "x", from: "soon" }] })!.kpis[0].from).toBeUndefined();
   });
 });
+
+describe("whose accounts count", () => {
+  it("is every client when the position's health KPIs cover every account", async () => {
+    const { coversTeam } = await import("./teamScorecard");
+    const card = (source: "health_green" | "retention", scope: "own" | "all") => ({ role_title: "", mission: "", kpis: [{ id: "a", label: "a", source, scope, unit: "pct" as const, dir: "min" as const, targets: [90, 90, 90, 90] }] });
+    expect(coversTeam(card("health_green", "all"))).toBe(true);
+    expect(coversTeam(card("health_green", "own"))).toBe(false);
+    expect(coversTeam(card("retention", "all"))).toBe(false);
+    expect(coversTeam(null)).toBe(false);
+  });
+});
