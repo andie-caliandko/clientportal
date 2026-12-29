@@ -3,16 +3,18 @@ import { redirect } from "next/navigation";
 import { canSeeScorecards, isOwner } from "@/lib/ceo";
 import { monthName } from "@/lib/ceoTracker";
 import { requireTeam } from "@/lib/session";
-import { overallScore, quarterLabel, quarterMonths, resolveCard } from "@/lib/teamScorecard";
-import { loadScorecards, scoresFor } from "@/lib/teamScorecard.server";
-import { EditCard, ScorecardView, ShareScorecards } from "./ScorecardView";
+import { createClient } from "@/lib/supabase/server";
+import { quarterLabel, quarterMonths, resolveCard } from "@/lib/teamScorecard";
+import { loadScorecards, quarterScores, scorecardProps, scoresFor } from "@/lib/teamScorecard.server";
+import { loadTeamDocs } from "@/lib/teamDocs";
+import { TeamDocs } from "./TeamDocs";
+import { EditCard, ScorecardView, ShareOne, ShareScorecards } from "./ScorecardView";
 import { MonthSwitch } from "@/app/MonthSwitch";
 
 export const dynamic = "force-dynamic";
 
 const ROLE: Record<string, string> = { admin: "Admin", account_manager: "Account manager", creator: "Creator" };
 const pctText = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
-const pick = (x: { scorecard: number | null; accountsHealth: number | null; overall: number | null }) => ({ scorecard: x.scorecard, accountsHealth: x.accountsHealth, overall: x.overall });
 
 /** Each teammate's scorecard: KPIs by role, tied to the accounts they manage. The owner's, shared with chosen admins. */
 export default async function TeamScorecards({ searchParams }: { searchParams: Promise<{ person?: string; month?: string; position?: string }> }) {
@@ -25,16 +27,11 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
   const months = quarterMonths(month);
   const loaded = await Promise.all(months.map((m) => (m === month ? null : loadScorecards(agency.id, m))));
   const d = await loadScorecards(agency.id, month);
+  const all = loaded.map((x) => x ?? d);
   const team = d.members.filter((m) => m.user_id !== agency.owner_id);
   const cardFor = (m: (typeof team)[number]) => resolveCard(m, d.rows.get(m.user_id), d.templates);
   const scored = (m: (typeof team)[number]) => scoresFor(d, m, month, today);
-  // Each month of the quarter so far, and their average.
-  const quarter = (m: (typeof team)[number]) => {
-    const each = months.map((mo, i) => ({ month: mo, ...pick(scoresFor(loaded[i] ?? d, m, mo, today)) }));
-    const avg = (k: "scorecard" | "accountsHealth") => overallScore(...each.map((e) => e[k]));
-    const scorecard = avg("scorecard"), accountsHealth = avg("accountsHealth");
-    return { each, scorecard, accountsHealth, overall: overallScore(scorecard, accountsHealth) };
-  };
+  const quarter = (m: (typeof team)[number]) => quarterScores(all, months, m, today);
   const here = (extra: string) => `/team/ceo/scorecards?${extra}`;
   const person = sp.person ? team.find((m) => m.user_id === sp.person) : undefined;
 
@@ -63,30 +60,36 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
 
   if (person) {
     const resolved = cardFor(person);
-    const card = resolved.card ?? { role_title: person.title ?? ROLE[person.role] ?? "", mission: "", kpis: [] };
-    const now = scored(person);
-    const q = quarter(person);
-    const accounts = now.accounts.map((c) => ({ id: c.id, name: c.name, tracked: c.tracked, rating: now.health.get(c.id) ?? null }));
-    const theirTasks = d.tasks.filter((t) => t.assignee_id === person.user_id);
-    const names = new Map(d.clients.map((c) => [c.id, c.name]));
+    const { docs, missing } = await loadTeamDocs(agency.id, person.user_id);
+    const samePosition = team.filter((m) => m.user_id !== person.user_id && resolved.template && cardFor(m).template?.id === resolved.template.id);
+    const { data: shares } = await (await createClient()).from("team_scorecard_shares").select("viewer_id").eq("agency_id", agency.id).eq("user_id", person.user_id);
+    const sharedWith = (shares ?? []).map((x) => x.viewer_id as string);
+    const props = scorecardProps(all, months, person, today);
     return (
       <section style={{ display: "grid", gap: 18 }}>
         <Link href={here(`month=${month}`)} className="note">← All team scorecards</Link>
         <div className="top">
           <div>
-            <p className="eyebrow">{isOwner(agency, userId) ? "Only you" : "Shared with you"} · {monthName(month)} · Q{Math.ceil(Number(month.slice(5)) / 3)}</p>
+            <p className="eyebrow">{!isOwner(agency, userId) ? "Shared with you" : sharedWith.length ? "Shared" : "Only you"} · {monthName(month)} · Q{Math.ceil(Number(month.slice(5)) / 3)}</p>
             <h1 style={{ marginTop: 6 }}>{person.display_name}</h1>
           </div>
-          {monthNav(`person=${person.user_id}&`)}
+          <div className="row" style={{ alignItems: "center" }}>
+            {isOwner(agency, userId) && !missing && (
+              <ShareOne key={sharedWith.join()} person={{ user_id: person.user_id, name: props.name }} shared={sharedWith}
+                admins={d.members.filter((m) => m.role === "admin" && m.user_id !== userId && m.user_id !== person.user_id).map((m) => ({ user_id: m.user_id, name: m.display_name }))} />
+            )}
+            {monthNav(`person=${person.user_id}&`)}
+          </div>
         </div>
-        <ScorecardView key={`${person.user_id}-${month}`} userId={person.user_id} month={month} card={card}
-          rows={now.rows} note={d.months.get(person.user_id)?.note ?? ""}
-          scores={{ month: pick(now), quarter: q, label: quarterLabel(month) }}
-          accounts={accounts}
-          tasks={theirTasks.map((t) => ({ title: t.title, due: t.due_at!.slice(0, 10), done: t.status === "done", late: t.status === "done" ? !!t.completed_at && t.completed_at.slice(0, 10) > t.due_at!.slice(0, 10) : t.due_at!.slice(0, 10) < today, client: t.client_id ? names.get(t.client_id) ?? null : null }))}
-          name={person.display_name.split(" ")[0]} position={{ id: resolved.template?.id ?? null, title: resolved.template?.title ?? null, custom: resolved.custom, picked: d.rows.get(person.user_id)?.template_id ?? null }}
+        <ScorecardView key={`${person.user_id}-${month}`} {...props} card={resolved.card ?? { role_title: person.title ?? ROLE[person.role] ?? "", mission: "", kpis: [] }}
+          note={d.months.get(person.user_id)?.note ?? ""}
+          position={{ id: resolved.template?.id ?? null, title: resolved.template?.title ?? null, custom: resolved.custom, picked: d.rows.get(person.user_id)?.template_id ?? null }}
           positions={d.templates.map((t) => ({ id: t.id, title: t.title }))}
           others={d.templates.map((t) => ({ user_id: t.id, name: t.title, card: { role_title: t.title, mission: t.mission, kpis: t.kpis } }))} />
+        {missing ? <p className="readonly">Documents need migration 0068 run in Supabase.</p> : (
+          <TeamDocs key={`docs-${person.user_id}`} agencyId={agency.id} person={{ user_id: person.user_id, name: props.name }} shared={sharedWith.includes(person.user_id)}
+            others={samePosition.map((m) => ({ user_id: m.user_id, name: m.display_name }))} docs={docs} />
+        )}
       </section>
     );
   }
@@ -164,7 +167,7 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
       {isOwner(agency, userId) && (
         <section className="panel">
           <h2>Sharing</h2>
-          <p className="note">Team scorecards are yours. Choose admins who can see and update them too. Team members don&apos;t see them unless you share them.</p>
+          <p className="note">Admins picked here can see and update every scorecard, including their own, with your notes. To share just one, open it and use Share.</p>
           <ShareScorecards admins={admins} shared={agency.scorecards_shared_with ?? []} />
         </section>
       )}

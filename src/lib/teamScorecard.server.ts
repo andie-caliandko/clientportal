@@ -66,6 +66,37 @@ export function scoresFor(d: Awaited<ReturnType<typeof loadScorecards>>, member:
   return { card, template, custom, rows, accounts, health, scorecard, accountsHealth, overall: overallScore(scorecard, accountsHealth) };
 }
 
+type Loaded = Awaited<ReturnType<typeof loadScorecards>>;
+type Member = Loaded["members"][number];
+
+/** Each month of the quarter so far and their average. `loaded` has the data for each of `months`. */
+export function quarterScores(loaded: Loaded[], months: string[], member: Member, today: string) {
+  const each = months.map((month, i) => {
+    const { scorecard, accountsHealth, overall } = scoresFor(loaded[i], member, month, today);
+    return { month, scorecard, accountsHealth, overall };
+  });
+  const scorecard = overallScore(...each.map((e) => e.scorecard)), accountsHealth = overallScore(...each.map((e) => e.accountsHealth));
+  return { each, scorecard, accountsHealth, overall: overallScore(scorecard, accountsHealth) };
+}
+
+/** What one person's scorecard page shows for a month (the last of `months`). */
+export function scorecardProps(loaded: Loaded[], months: string[], member: Member, today: string) {
+  const d = loaded[loaded.length - 1], month = months[months.length - 1];
+  const now = scoresFor(d, member, month, today);
+  const names = new Map(d.clients.map((c) => [c.id, c.name]));
+  return {
+    userId: member.user_id, month, name: member.display_name.split(" ")[0],
+    card: now.card ?? { role_title: member.title ?? "", mission: "", kpis: [] },
+    rows: now.rows,
+    scores: { month: { scorecard: now.scorecard, accountsHealth: now.accountsHealth, overall: now.overall }, quarter: quarterScores(loaded, months, member, today), label: quarterLabel(month) },
+    accounts: now.accounts.map((c) => ({ id: c.id, name: c.name, tracked: c.tracked, rating: now.health.get(c.id) ?? null })),
+    tasks: d.tasks.filter((t) => t.assignee_id === member.user_id).map((t) => {
+      const due = t.due_at!.slice(0, 10), done = t.status === "done";
+      return { title: t.title, due, done, late: done ? !!t.completed_at && t.completed_at.slice(0, 10) > due : due < today, client: t.client_id ? names.get(t.client_id) ?? null : null };
+    }),
+  };
+}
+
 const nextMonthStart = (m: string) => {
   const [y, mo] = m.split("-").map(Number);
   return mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, "0")}-01`;

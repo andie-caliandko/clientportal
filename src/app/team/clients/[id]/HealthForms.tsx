@@ -177,9 +177,9 @@ export function ScorecardForm({ clientId, kpis, notes, thisWeek, monthly, onSave
                 </select>
               ) : (
                 <input className="input" id={`${p}-${k.id}`} name={`kpi:${k.id}`} inputMode="decimal" defaultValue={saved ?? ""}
-                  placeholder={k.template_key ? "" : k.unit === "percent" ? "e.g. 4.2" : k.unit === "currency" ? "e.g. 32.50" : "e.g. 1250"} />
+                  placeholder={k.template_key && k.template_key !== "followers_total" ? "" : k.unit === "percent" ? "e.g. 4.2" : k.unit === "currency" ? "e.g. 32.50" : "e.g. 1250"} />
               )}
-              <span className="note">{k.template_key ? k.category : `Good ${k.good} · Better ${k.better} · Best ${k.best}`}</span>
+              <span className="note">{k.template_key === "followers_total" ? "Full count on their main account, not new followers" : k.template_key ? k.category : `Good ${k.good} · Better ${k.better} · Best ${k.best}`}</span>
             </div>
           );
         })}

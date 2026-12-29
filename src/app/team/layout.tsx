@@ -16,11 +16,14 @@ import { loadNotifications } from "@/lib/notificationsList";
 export default async function TeamLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   const { agency, member } = await requireTeam();
   const supabase = await createClient();
-  const [notes, { data: running }] = await Promise.all([
+  const [notes, { data: running }, { data: shares }] = await Promise.all([
     loadNotifications(),
     // A running timer shows in the top bar so it isn't forgotten.
     supabase.from("time_entries").select("started_at, description, clients(name)").eq("user_id", member.user_id).is("ended_at", null).maybeSingle(),
+    supabase.from("team_scorecard_shares").select("user_id").eq("agency_id", agency.id).eq("viewer_id", member.user_id),
   ]);
+  const seesAll = canSeeScorecards(agency, member.user_id, member.role);
+  const sharedScorecards = !seesAll && (shares ?? []).some((s) => s.user_id === member.user_id || member.role === "admin");
   return (
     <div className="ws">
       <aside className="side">
@@ -31,7 +34,7 @@ export default async function TeamLayout({ children, modal }: { children: React.
             <MenuToggle />
           </span>
         </div>
-        <TeamNav isAdmin={member.role === "admin"} isCreator={member.role === "creator"} showCeo={canSeeCeo(agency, member.user_id, member.role)} showTracker={isOwner(agency, member.user_id)} showScorecards={canSeeScorecards(agency, member.user_id, member.role)} showPay={canSeePay(agency, member.user_id)} ownerViews={isOwner(agency, member.user_id)} />
+        <TeamNav isAdmin={member.role === "admin"} isCreator={member.role === "creator"} showCeo={canSeeCeo(agency, member.user_id, member.role)} showTracker={isOwner(agency, member.user_id)} showScorecards={seesAll} sharedScorecards={sharedScorecards} showPay={canSeePay(agency, member.user_id)} ownerViews={isOwner(agency, member.user_id)} />
       </aside>
       <main className="main">
         {/* Today's date, and you in the top right, on every page whatever its length. */}

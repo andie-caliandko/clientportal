@@ -1,4 +1,4 @@
-import { bands, formatKpi, HEALTH_TEMPLATE_KEYS, showKpi, type Rating, type Trend } from "@/lib/health";
+import { bands, formatKpi, HEALTH_TEMPLATE_KEYS, isTrackOnly, showKpi, type Rating, type Trend } from "@/lib/health";
 import type { KpiWithHistory } from "@/lib/healthData";
 import { addHealthTemplate, deleteKpi } from "../../actions";
 import { ConfirmButton } from "../../TeamForms";
@@ -43,7 +43,8 @@ function Sparkline({ kpi }: { kpi: KpiWithHistory }) {
     );
   }
   const W = 168, H = 48, PAD = 6;
-  const all = [...pts.map((p) => p.value), kpi.good, kpi.better, kpi.best];
+  const goals = isTrackOnly(kpi) ? [] : (["good", "better", "best"] as const);
+  const all = [...pts.map((p) => p.value), ...goals.map((g) => kpi[g])];
   const lo = Math.min(...all), hi = Math.max(...all);
   const y = (v: number) => (hi === lo ? H / 2 : PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2));
   const x = (i: number) => (pts.length === 1 ? W - PAD : PAD + (i / (pts.length - 1)) * (W - PAD * 2));
@@ -52,7 +53,7 @@ function Sparkline({ kpi }: { kpi: KpiWithHistory }) {
   return (
     <svg className="spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img"
       aria-label={`${kpi.name}, ${span}, latest ${formatKpi(last.value, kpi.unit)}`}>
-      {(["good", "better", "best"] as const).map((g) => (
+      {goals.map((g) => (
         <line key={g} className={`goal ${g}`} x1={0} x2={W} y1={y(kpi[g])} y2={y(kpi[g])}>
           <title>{`${g[0].toUpperCase()}${g.slice(1)} goal: ${formatKpi(kpi[g], kpi.unit)}`}</title>
         </line>
@@ -63,7 +64,7 @@ function Sparkline({ kpi }: { kpi: KpiWithHistory }) {
           <title>{`${week(p.week)}: ${formatKpi(p.value, kpi.unit)}`}</title>
         </circle>
       ))}
-      <circle cx={x(pts.length - 1)} cy={y(last.value)} r={4} className={`endpoint ${kpi.summary?.rating ?? ""}`} />
+      <circle cx={x(pts.length - 1)} cy={y(last.value)} r={4} className={`endpoint ${isTrackOnly(kpi) ? "" : kpi.summary?.rating ?? ""}`} />
     </svg>
   );
 }
@@ -122,14 +123,14 @@ export function HealthTab({ clientId, clientName, kpis, health, performance, rel
               <tr key={k.id}>
                 <td>{k.template_key && <><span className="eyebrow">{k.category}</span><br /></>}<b>{k.name}</b>
                   {k.benchmark && <><br /><span className="note">{k.template_key ? k.benchmark : `Industry: ${k.benchmark}`}</span></>}</td>
-                <td className="band">{b.green}</td><td className="band">{b.yellow}</td><td className="band">{b.red}</td>
+                {isTrackOnly(k) ? <td className="band" colSpan={3}>No goal, just the count</td> : <><td className="band">{b.green}</td><td className="band">{b.yellow}</td><td className="band">{b.red}</td></>}
                 <td className="kn kpi-latest">{k.summary ? <b>{showKpi(k, k.summary.latest)}</b> : "—"}</td>
-                <td>{k.summary ? <RatingPill rating={k.summary.rating} /> : "—"}</td>
-                <td>{k.summary?.trend ? <span className={`trend ${k.summary.trend}`}><span aria-hidden="true">{TREND[k.summary.trend].mark}</span> {TREND[k.summary.trend].label}</span> : <span className="note">Needs 2 {k.cadence === "monthly" ? "months" : "weeks"}</span>}</td>
+                <td>{k.summary && !isTrackOnly(k) ? <RatingPill rating={k.summary.rating} /> : "—"}</td>
+                <td>{isTrackOnly(k) ? "—" : k.summary?.trend ? <span className={`trend ${k.summary.trend}`}><span aria-hidden="true">{TREND[k.summary.trend].mark}</span> {TREND[k.summary.trend].label}</span> : <span className="note">Needs 2 {k.cadence === "monthly" ? "months" : "weeks"}</span>}</td>
                 <td><Sparkline kpi={k} /></td>
                 {canEdit && (
                   <td>
-                    {!k.choices && <EditKpi clientId={clientId} kpi={lite.find((l) => l.id === k.id)!} />}
+                    {!k.choices && !isTrackOnly(k) && <EditKpi clientId={clientId} kpi={lite.find((l) => l.id === k.id)!} />}
                     <form action={deleteKpi}>
                       <input type="hidden" name="id" value={k.id} />
                       <input type="hidden" name="client" value={clientId} />

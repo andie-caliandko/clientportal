@@ -11,7 +11,7 @@ export const SOURCES = [
   { id: "health_yellow", label: "Accounts in YELLOW (%)" },
   { id: "health_red", label: "Accounts in RED (%)" },
   { id: "health_updated", label: "Accounts with a scorecard this week or last (%)" },
-  { id: "followers", label: "Follower growth this month (avg %)" },
+  { id: "followers", label: "Follower growth this month, from Total followers (avg %)" },
   { id: "engagement", label: "Engagement growth this month (avg %)" },
   { id: "reports", label: "Monthly reports in by the 25th (%)" },
   { id: "updates", label: "Monday & Friday updates all sent (%)" },
@@ -129,16 +129,17 @@ export function healthAsOf(kpis: KpiRow[], end: string) {
   return new Map([...byClient].map(([id, list]) => [id, clientHealth(list).overall?.rating ?? null]));
 }
 
-const isFollowers = (name: string) => /follower/i.test(name) && !/growth|gained|new|reach|non/i.test(name);
-const isEngagement = (name: string) => /engagement|\ber\b/i.test(name);
+// Total followers only: the KPIs teams add themselves are usually new followers that week.
+const isFollowers = (k: KpiRow) => k.template_key === "followers_total";
+const isEngagement = (k: KpiRow) => /engagement|\ber\b/i.test(k.name);
 
 /** Average month-over-month change (%) across accounts: followers by their last reading, engagement by the month's average. */
-function growth(kpis: KpiRow[], month: string, pick: (n: string) => boolean, how: "last" | "avg") {
+function growth(kpis: KpiRow[], month: string, pick: (k: KpiRow) => boolean, how: "last" | "avg") {
   const start = monthStart(month), end = monthStart(nextMonth(month)), before = monthStart(prevMonth(month));
   const changes: number[] = [];
   const seen = new Set<string>();
   for (const k of kpis) {
-    if (!pick(k.name) || seen.has(k.client_id)) continue;
+    if (!pick(k) || seen.has(k.client_id)) continue;
     const now = k.history.filter((h) => h.week >= start && h.week < end).map((h) => h.value);
     const then = k.history.filter((h) => h.week >= (how === "last" ? "0000" : before) && h.week < start).map((h) => h.value);
     const a = how === "last" ? then.at(-1) : avg(then);
@@ -189,6 +190,8 @@ export function autoValues(input: {
   const counted = theirs.filter((t) => t.status === "done" || t.due_at!.slice(0, 10) < input.today);
   const onTime = counted.filter((t) => t.status === "done" && t.completed_at && t.completed_at.slice(0, 10) <= t.due_at!.slice(0, 10));
 
+  const followers = growth(kpis, month, isFollowers, "last");
+
   // Mon/Fri updates: each weekly scorecard answer this month, where "All sent" is saved as 2.
   const readings = (key: string) => kpis.filter((k) => k.template_key === key).flatMap((k) => k.history.filter((h) => h.week >= start && h.week < end).map((h) => h.value));
   const updates = readings("updates");
@@ -205,7 +208,7 @@ export function autoValues(input: {
     health_yellow: share("yellow"),
     health_red: share("red"),
     health_updated: { value: pct(updated.length, tracked.length), detail: `${updated.length} of ${tracked.length} tracked accounts, this week or last` },
-    followers: growth(kpis, month, isFollowers, "last"),
+    followers: followers.value === null ? { value: null, detail: "Needs Total followers from this month and an earlier one" } : followers,
     engagement: growth(kpis, month, isEngagement, "avg"),
     reports: { value: pct(reported.length, tracked.length), detail: `${reported.length} of ${tracked.length} tracked accounts` },
     updates: { value: pct(allSent, updates.length), detail: `${allSent} of ${updates.length} weekly check${updates.length === 1 ? "" : "s"} marked all sent` },

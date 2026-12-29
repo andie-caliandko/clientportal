@@ -9,6 +9,7 @@ import { isSocial, serviceLabel } from "@/lib/services";
 import { requireTeam } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { isClientFacing, isOldApprovalReminder } from "@/lib/tasks";
+import { loadTeamDocs } from "@/lib/teamDocs";
 import type { Task } from "@/lib/types";
 import { TaskCheck } from "../TaskMoves";
 
@@ -27,7 +28,7 @@ export default async function Dashboard() {
   const supabase = await createClient();
   const month = today.slice(0, 7);
 
-  const [{ data: taskRows }, { data: clientRows }, { data: cals }, { data: shoots }, { data: goals }, google] = await Promise.all([
+  const [{ data: taskRows }, { data: clientRows }, { data: cals }, { data: shoots }, { data: goals }, google, { docs }] = await Promise.all([
     supabase.from("tasks").select("*").neq("status", "done").or(`show_from.is.null,show_from.lte.${now.toISOString()}`).order("due_at", { ascending: true, nullsFirst: false }),
     supabase.from("clients").select("id, name, services, health_tracked, account_manager_id").is("archived_at", null).eq("account_manager_id", userId).order("name"),
     supabase.from("content_calendars").select("client_id, month, status, due_at").gte("month", `${month}-01`).order("month"),
@@ -35,6 +36,7 @@ export default async function Dashboard() {
       .eq("status", "scheduled").gte("shoot_date", today).lte("shoot_date", inDays(7)).is("clients.archived_at", null).order("shoot_date"),
     supabase.from("team_goals").select("id, title, target, progress, done, note").eq("agency_id", agency.id).eq("user_id", userId).eq("period", "month").eq("period_start", periodStart(today, "month")).order("created_at"),
     googleStatus(agency.id),
+    loadTeamDocs(agency.id, userId),
   ]);
   const accounts = clientRows ?? [];
   const accountIds = new Set(accounts.map((c) => c.id));
@@ -104,6 +106,20 @@ export default async function Dashboard() {
           </ul>
         ) : <p className="dash-goals-empty">No goals for {monthName} yet. Set two or three you want to hit this month.</p>}
       </section>
+
+      {docs.length > 0 && (
+        <section className="panel" aria-labelledby="h-docs">
+          <h2 id="h-docs">Your focus areas &amp; documents</h2>
+          <ul className="list">
+            {docs.map((d) => (
+              <li key={d.id}>
+                <span>{d.url ? <a href={d.url} target="_blank" rel="noreferrer"><b>{d.title}</b></a> : <b>{d.title}</b>}</span>
+                <span className="r note">Added {new Date(d.created_at).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" })}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="cgrid pairs">
         <div className="panel dash-accounts">

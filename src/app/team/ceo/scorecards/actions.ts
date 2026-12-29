@@ -92,3 +92,54 @@ export async function saveScorecardSharing(_: Result, form: FormData): Promise<R
   revalidatePath("/team", "layout");
   return { ok: ids.length ? `Shared with ${ids.length} admin${ids.length === 1 ? "" : "s"}.` : "Only you can see team scorecards." };
 }
+
+/** A document for one or more teammates (already uploaded to team-docs). They see it on their dashboard. */
+export async function addTeamDocument(input: { title: string; filePath: string; fileName: string; people: string[] }): Promise<Result> {
+  const v = await requireViewer();
+  const title = input.title.trim().slice(0, 160);
+  if (!title) return { error: "Give the document a name." };
+  if (!input.filePath.startsWith(`${v.agency.id}/`)) return { error: "That file couldn't be saved." };
+  const supabase = await createClient();
+  const { data: members } = await supabase.from("agency_members").select("user_id").eq("agency_id", v.agency.id).in("user_id", input.people);
+  if (!members?.length) return { error: "Pick who it's for." };
+  const { error } = await supabase.from("team_documents").insert(members.map((m) => ({
+    agency_id: v.agency.id, user_id: m.user_id, title, file_path: input.filePath, file_name: input.fileName.slice(0, 200), created_by: v.userId,
+  })));
+  if (error) return { error: "That document couldn't be saved." };
+  revalidatePath("/team/ceo/scorecards");
+  revalidatePath("/team/home");
+  return { ok: "Added." };
+}
+
+/** Takes a document off one person's page. The file goes too, once no one else has it. */
+export async function removeTeamDocument(form: FormData) {
+  const v = await requireViewer();
+  const supabase = await createClient();
+  const { data: doc } = await supabase.from("team_documents").delete().eq("id", String(form.get("id"))).eq("agency_id", v.agency.id).select("file_path").maybeSingle();
+  if (doc) {
+    const { count, error } = await supabase.from("team_documents").select("id", { count: "exact", head: true }).eq("file_path", doc.file_path);
+    if (!error && count === 0) await supabase.storage.from("team-docs").remove([doc.file_path]);
+  }
+  revalidatePath("/team/ceo/scorecards");
+  revalidatePath("/team/home");
+}
+
+/** The owner picks who can view one person's scorecard: that person, or admins. */
+export async function saveOneShare(userId: string, viewers: string[]): Promise<Result> {
+  const v = await requireTeam();
+  if (!isOwner(v.agency, v.userId)) return { error: "Only the owner can share scorecards." };
+  const supabase = await createClient();
+  const { data: members } = await supabase.from("agency_members").select("user_id, role").eq("agency_id", v.agency.id);
+  if (!members?.some((m) => m.user_id === userId)) return { error: "That couldn't be saved." };
+  const picked = members.filter((m) => viewers.includes(m.user_id) && m.user_id !== v.userId && (m.user_id === userId || m.role === "admin")).map((m) => m.user_id);
+  let remove = supabase.from("team_scorecard_shares").delete().eq("agency_id", v.agency.id).eq("user_id", userId);
+  if (picked.length) remove = remove.not("viewer_id", "in", `(${picked.join(",")})`);
+  const { error } = await remove;
+  if (error) return { error: "That couldn't be saved. Try again." };
+  if (picked.length) {
+    const { error: failed } = await supabase.from("team_scorecard_shares").upsert(picked.map((viewer_id) => ({ agency_id: v.agency.id, user_id: userId, viewer_id })), { ignoreDuplicates: true });
+    if (failed) return { error: "That couldn't be saved. Try again." };
+  }
+  revalidatePath("/team", "layout");
+  return { ok: "Saved." };
+}

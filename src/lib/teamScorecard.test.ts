@@ -50,7 +50,17 @@ describe("team scorecard numbers from the portal", () => {
     expect(own.accounts.value).toBe(2);
   });
   it("averages follower growth across accounts", () => {
-    expect(own.followers.value).toBeCloseTo((10 + -20) / 2);
+    // Weekly "Followers" KPIs are new followers, so only Total followers counts.
+    expect(own.followers.value).toBeNull();
+    const totals = [
+      { ...kpi("3", "a", "Total followers", [["2026-10-26", 1000], ["2026-11-02", 1050], ["2026-11-09", 1100]], 0, 0, 0), template_key: "followers_total" },
+      { ...kpi("4", "b", "Total followers", [["2026-10-27", 500], ["2026-11-03", 400]], 0, 0, 0), template_key: "followers_total" },
+    ];
+    const v = autoValues({ userId: "doni", month: "2026-11", today: "2026-11-10", scope: "own", clients, kpis: [...kpis, ...totals], tasks, reports });
+    expect(v.followers.value).toBeCloseTo((10 + -20) / 2);
+    // It never changes a client's color.
+    expect(v.health_green.value).toBe(own.health_green.value);
+    expect(v.health_red.value).toBe(own.health_red.value);
   });
   it("counts reports in by the 25th and tasks done on time", () => {
     expect(own.reports.value).toBe(50);

@@ -20,7 +20,10 @@ export type Kpi = {
 };
 
 /** The client health template, in order. The KPIs themselves are added by the database (seed_health_template). */
-export const HEALTH_TEMPLATE_KEYS = ["updates", "response", "checkin", "satisfaction", "contact", "deadlines", "assets", "invoices", "renewal"] as const;
+export const HEALTH_TEMPLATE_KEYS = ["updates", "followers_total", "response", "checkin", "satisfaction", "contact", "deadlines", "assets", "invoices", "renewal"] as const;
+
+/** Recorded for the team scorecards only: no goals, no color, and not part of a client's health. */
+export const isTrackOnly = (k: { template_key?: string | null }) => k.template_key === "followers_total";
 
 export type Rating = "green" | "yellow" | "red";
 export type Tier = "best" | "better" | "good" | "below";
@@ -83,7 +86,7 @@ const bandFor = (score: number): Rating => (score >= 1.5 ? "green" : score >= 0.
 export function clientHealth(kpis: { template_key?: string | null; summary: { rating: Rating; trend: Trend | null } | null }[]) {
   const rated = (list: typeof kpis) => list.filter((k) => k.summary).map((k) => ({ rating: k.summary!.rating, trend: k.summary!.trend }));
   const performance = accountHealth(rated(kpis.filter((k) => !k.template_key)));
-  const relationship = accountHealth(rated(kpis.filter((k) => k.template_key)));
+  const relationship = accountHealth(rated(kpis.filter((k) => k.template_key && !isTrackOnly(k))));
   const score = performance && relationship
     ? Math.round((RELATIONSHIP_WEIGHT * relationship.score + (1 - RELATIONSHIP_WEIGHT) * performance.score) * 100) / 100
     : relationship?.score ?? performance?.score ?? null;

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
+import { Modal } from "@/app/Modal";
 import type { Rating } from "@/lib/health";
 import { fmtTarget, fmtValue, PERIODS, SOURCES, unitFor, type Card, type Status, type TeamKpi } from "@/lib/teamScorecard";
 import { newId, Num, SaveNote, Text, type SaveState } from "../tracker/TrackerBits";
-import { deleteTemplate, saveCard, saveMonth, saveScorecardSharing, saveTemplate, setPosition } from "./actions";
+import { deleteTemplate, saveCard, saveMonth, saveOneShare, saveScorecardSharing, saveTemplate, setPosition } from "./actions";
 
 type Row = { kpi: TeamKpi; value: number | null; /** What was typed in for this month. */ entered: number | null; detail: string | null; status: Status };
 const STATUS: Record<Status, { cls: string; text: string }> = {
@@ -22,21 +23,23 @@ type Scores = { scorecard: number | null; accountsHealth: number | null; overall
 const pctText = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
 const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" });
 
-export function ScorecardView({ userId, name, month, card, rows, note, accounts, tasks, others, position, positions, scores }: {
+export function ScorecardView({ userId, name, month, card, rows, note, accounts, tasks, others = [], position, positions = [], scores, readOnly = false }: {
+  /** Shared with this viewer: nothing to change, and no private notes. */
+  readOnly?: boolean;
   userId: string;
   /** This month's scores, and the quarter so far (each month, and averaged). */
   scores: { month: Scores; quarter: Scores & { each: (Scores & { month: string })[] }; label: string };
   name: string;
   /** Their position, and whether they have a scorecard of their own instead. */
-  position: { id: string | null; title: string | null; custom: boolean; picked: string | null };
-  positions: { id: string; title: string }[];
+  position?: { id: string | null; title: string | null; custom: boolean; picked: string | null };
+  positions?: { id: string; title: string }[];
   month: string;
   card: Card;
   rows: Row[];
-  note: string;
+  note?: string;
   accounts: { id: string; name: string; tracked: boolean; rating: Rating | null }[];
   tasks: { title: string; due: string; done: boolean; late: boolean; client: string | null }[];
-  others: { user_id: string; name: string; card: Card }[];
+  others?: { user_id: string; name: string; card: Card }[];
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -55,9 +58,9 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
 
   return (
     <div className="trk">
-      <div className="trk-savebar"><SaveNote state={state} /></div>
+      {!readOnly && <div className="trk-savebar"><SaveNote state={state} /></div>}
       <section className="panel tsc-mission">
-        <div className="row" style={{ justifyContent: "space-between", alignItems: "end" }}>
+        {position && <div className="row" style={{ justifyContent: "space-between", alignItems: "end" }}>
           <div className="field" style={{ minWidth: 240 }}>
             <label htmlFor="tsc-position">Position</label>
             <select className="sel" id="tsc-position" value={position.custom ? "__own" : position.picked ?? ""}
@@ -74,9 +77,9 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
             {position.id && !position.custom && <Link className="btn sm line" href={`/team/ceo/scorecards?position=${position.id}`}>Edit the {position.title} scorecard</Link>}
             <button type="button" className="btn sm line" onClick={() => setEditing(true)}>{position.custom ? `Edit ${name}'s scorecard` : `Give ${name} their own`}</button>
           </div>
-        </div>
-        {position.custom && <p className="note">{name} has their own scorecard, so changes to {position.title ? `the ${position.title} position` : "positions"} don&apos;t reach them. Pick a position above to switch back.</p>}
-        {!card.kpis.length && <p className="note">No position matches {name} yet. Pick one above, or give them their own scorecard.</p>}
+        </div>}
+        {position?.custom && <p className="note">{name} has their own scorecard, so changes to {position.title ? `the ${position.title} position` : "positions"} don&apos;t reach them. Pick a position above to switch back.</p>}
+        {!readOnly && !card.kpis.length && <p className="note">No position matches {name} yet. Pick one above, or give them their own scorecard.</p>}
         <h2>{card.role_title || "Scorecard"}</h2>
         {card.mission && <p className="tsc-mission-text">{card.mission}</p>}
       </section>
@@ -112,7 +115,9 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
                     </th>
                     <td className="kn">{fmtTarget(r.kpi, month)}</td>
                     <td>
-                      {r.kpi.source === "manual" ? (
+                      {r.kpi.source === "manual" && readOnly ? (
+                        <span className="tsc-auto"><b>{fmtValue(r.kpi, r.value)}</b>{r.detail && <small className="note">{r.detail}</small>}</span>
+                      ) : r.kpi.source === "manual" ? (
                         r.kpi.unit === "yesno" ? (
                           <select className="input tsc-yesno" aria-label={`${r.kpi.label} this month`} defaultValue={r.entered === null ? "" : r.entered >= 1 ? "1" : "0"}
                             onChange={(e) => save(() => saveMonth(userId, month, { values: { [r.kpi.id]: e.target.value === "" ? null : Number(e.target.value) } }))}>
@@ -172,11 +177,11 @@ export function ScorecardView({ userId, name, month, card, rows, note, accounts,
         </section>
       </div>
 
-      <section className="panel">
+      {!readOnly && <section className="panel">
         <h2><label htmlFor="tsc-note">Notes for this month</label></h2>
-        <Text id="tsc-note" area label="Notes for this month" value={note} placeholder="Wins, what to work on, anything for their quarterly review."
+        <Text id="tsc-note" area label="Notes for this month" value={note ?? ""} placeholder="Wins, what to work on, anything for their quarterly review."
           onSave={(n) => save(() => saveMonth(userId, month, { note: n }))} />
-      </section>
+      </section>}
     </div>
   );
 }
@@ -310,5 +315,43 @@ export function ShareScorecards({ admins, shared }: { admins: { user_id: string;
       {state.ok && <p className="flash">{state.ok}</p>}
       <div><button className="btn sm line" disabled={pending}>{pending ? "Saving…" : "Save sharing"}</button></div>
     </form>
+  );
+}
+
+/** The owner shares one person's scorecard, view only, with that person or with admins. */
+export function ShareOne({ person, admins, shared }: { person: { user_id: string; name: string }; admins: { user_id: string; name: string }[]; shared: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const names = [person, ...admins].filter((p) => shared.includes(p.user_id)).map((p) => p.name.split(" ")[0]);
+  return (
+    <>
+      <button type="button" className="btn sm line" onClick={() => { setError(null); setOpen(true); }}>{names.length ? `Shared with ${names.join(", ")}` : "Share"}</button>
+      {open && (
+        <Modal title={`Share ${person.name}'s scorecard`} onClose={() => setOpen(false)}>
+          <form style={{ display: "grid", gap: 12 }} onSubmit={(e) => {
+            e.preventDefault();
+            const viewers = new FormData(e.currentTarget).getAll("viewer").map(String);
+            start(async () => {
+              const r = await saveOneShare(person.user_id, viewers);
+              if (r.error) return setError(r.error);
+              setOpen(false);
+            });
+          }}>
+            <p className="note">They can view it but not change it, under Scorecards in their menu. Your notes for the month are never shown. Untick someone to stop sharing.</p>
+            <fieldset className="checks">
+              <legend>Who can view it</legend>
+              <label><input type="checkbox" name="viewer" value={person.user_id} defaultChecked={shared.includes(person.user_id)} /> {person.name} (their own scorecard)</label>
+              {admins.map((a) => <label key={a.user_id}><input type="checkbox" name="viewer" value={a.user_id} defaultChecked={shared.includes(a.user_id)} /> {a.name} (admin)</label>)}
+            </fieldset>
+            {error && <p className="error">{error}</p>}
+            <div className="row">
+              <button className="btn sm" disabled={pending}>{pending ? "Saving…" : "Save sharing"}</button>
+              <button type="button" className="btn sm line" onClick={() => setOpen(false)}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }
