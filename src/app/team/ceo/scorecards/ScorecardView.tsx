@@ -52,6 +52,7 @@ export function ScorecardView({ userId, name, month, card, rows, accounts, child
 
   const counted = rows.filter((r) => r.status === "hit" || r.status === "miss");
   const hit = counted.filter((r) => r.status === "hit").length;
+  const withGoal = rows.filter((r) => r.status !== "none").length;
   const toEnter = rows.filter((r) => r.status === "open" && r.kpi.source === "manual").length;
   // Each month so far, under the quarter's score.
   const byMonth = (k: keyof Scores) => scores.quarter.each.length > 1 ? scores.quarter.each.map((e) => `${monthShort(e.month)} ${pctText(e[k])}`).join(" · ") : `${scores.label} so far`;
@@ -65,11 +66,11 @@ export function ScorecardView({ userId, name, month, card, rows, accounts, child
         <div className="scv-main"><span>Overall, {scores.label}</span><b>{pctText(scores.quarter.overall)}</b><small>{byMonth("overall")}</small></div>
         <div><span>Scorecard</span><b>{pctText(scores.quarter.scorecard)}</b><small>{byMonth("scorecard")}</small></div>
         <div><span>Client accounts</span><b>{pctText(scores.quarter.accountsHealth)}</b><small>{byMonth("accountsHealth")}</small></div>
-        <div><span>On target in {monthShort(month)}</span><b>{hit}<i> of {counted.length}</i></b><small>{toEnter ? `${toEnter} still to enter` : "KPIs with a number"}</small></div>
+        <div><span>On target in {monthShort(month)}</span><b>{hit}<i> of {withGoal}</i></b><small>{counted.length} scored so far{toEnter ? ` · ${toEnter} to enter` : ""}</small></div>
       </section>
 
       <section className="panel scv-kpis">
-        <div className="sec-head"><h2>KPIs</h2><span className="note">{scores.label} goals</span></div>
+        <div className="sec-head"><h2>KPIs</h2><span className="note">{rows.length} KPIs · {scores.label} goals</span></div>
         {groups.map((g) => (
           <div key={g || "all"} className="scv-group">
             {g && <h3 className="eyebrow">{g}</h3>}
@@ -155,29 +156,11 @@ export function EditCard({ mode, card, back }: { mode: Mode; card: Card; back: s
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = (id: string, patch: Partial<TeamKpi>) => setC({ ...c, kpis: c.kpis.map((k) => (k.id === id ? { ...k, ...patch } : k)) });
-  return (
-    <div className="trk">
-      <section className="panel" style={{ display: "grid", gap: 12 }}>
-        <div className="row" style={{ justifyContent: "space-between", alignItems: "end" }}>
-          <div className="field" style={{ minWidth: 260 }}><label htmlFor="tsc-role">Position</label>
-            <input className="input" id="tsc-role" value={c.role_title} onChange={(e) => setC({ ...c, role_title: e.target.value })} placeholder="Account Manager" /></div>
-          <>
-            <div className="field"><label htmlFor="tsc-auto-role">Everyone with this role gets it</label>
-              <select className="sel" id="tsc-auto-role" value={auto.role} onChange={(e) => setAuto({ ...auto, role: e.target.value })}>
-                <option value="">No one by role</option><option value="account_manager">Account managers</option><option value="admin">Admins</option><option value="creator">Creators</option>
-              </select></div>
-            <div className="field"><label htmlFor="tsc-auto-title">Or job titles that include</label>
-              <input className="input" id="tsc-auto-title" value={auto.title} placeholder="Director of Op" onChange={(e) => setAuto({ ...auto, title: e.target.value })} /></div>
-          </>
-        </div>
-        <div className="field"><label htmlFor="tsc-mission">Mission</label>
-          <textarea className="input" id="tsc-mission" rows={3} value={c.mission} onChange={(e) => setC({ ...c, mission: e.target.value })} /></div>
-      </section>
-
-      <section className="panel" style={{ display: "grid", gap: 10 }}>
-        <h2>KPIs</h2>
-        <p className="note">Targets are for each quarter; leave one empty for a baseline quarter. &quot;From the portal&quot; numbers fill in on their own, for their own accounts or every account.</p>
-        {c.kpis.map((k, i) => (
+  // KPIs whose last month has passed are folded away.
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const ended = (k: TeamKpi) => !!k.until && k.until < thisMonth;
+  const past = c.kpis.filter(ended);
+  const editor = (k: TeamKpi, i: number) => (
           <div key={k.id} className="tsc-edit">
             {(k.from || k.until) && <p className="tsc-wide" style={{ margin: 0 }}><span className="pill info">{[k.from && `Starts ${monthText(k.from)}`, k.until && `Through ${monthText(k.until)}`].filter(Boolean).join(" · ")}</span></p>}
             <div className="field tsc-wide"><label htmlFor={`k-l-${k.id}`}>KPI</label><input className="input" id={`k-l-${k.id}`} value={k.label} onChange={(e) => set(k.id, { label: e.target.value })} /></div>
@@ -222,8 +205,37 @@ export function EditCard({ mode, card, back }: { mode: Mode; card: Card; back: s
               <button type="button" className="linkbtn note" onClick={() => setC({ ...c, kpis: c.kpis.filter((x) => x.id !== k.id) })}>Remove</button>
             </div>
           </div>
-        ))}
+  );
+  return (
+    <div className="trk">
+      <section className="panel" style={{ display: "grid", gap: 12 }}>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "end" }}>
+          <div className="field" style={{ minWidth: 260 }}><label htmlFor="tsc-role">Position</label>
+            <input className="input" id="tsc-role" value={c.role_title} onChange={(e) => setC({ ...c, role_title: e.target.value })} placeholder="Account Manager" /></div>
+          <>
+            <div className="field"><label htmlFor="tsc-auto-role">Everyone with this role gets it</label>
+              <select className="sel" id="tsc-auto-role" value={auto.role} onChange={(e) => setAuto({ ...auto, role: e.target.value })}>
+                <option value="">No one by role</option><option value="account_manager">Account managers</option><option value="admin">Admins</option><option value="creator">Creators</option>
+              </select></div>
+            <div className="field"><label htmlFor="tsc-auto-title">Or job titles that include</label>
+              <input className="input" id="tsc-auto-title" value={auto.title} placeholder="Director of Op" onChange={(e) => setAuto({ ...auto, title: e.target.value })} /></div>
+          </>
+        </div>
+        <div className="field"><label htmlFor="tsc-mission">Mission</label>
+          <textarea className="input" id="tsc-mission" rows={3} value={c.mission} onChange={(e) => setC({ ...c, mission: e.target.value })} /></div>
+      </section>
+
+      <section className="panel" style={{ display: "grid", gap: 10 }}>
+        <h2>KPIs ({c.kpis.length - past.length})</h2>
+        <p className="note">Targets are for each quarter; leave one empty for a baseline quarter. &quot;From the portal&quot; numbers fill in on their own, for their own accounts or every account.</p>
+        {c.kpis.map((k, i) => ended(k) ? null : editor(k, i))}
         <div><button type="button" className="btn sm line" onClick={() => setC({ ...c, kpis: [...c.kpis, { id: newId(), label: "", source: "manual", scope: "own", unit: "pct", dir: "min", targets: [null, null, null, null] }] })}>Add a KPI</button></div>
+        {past.length > 0 && (
+          <details className="history-fold">
+            <summary><b>Earlier KPIs ({past.length})</b> <span className="note">No longer on the scorecard. Kept so past months still show them.</span></summary>
+            <div style={{ display: "grid", gap: 10, paddingTop: 10 }}>{c.kpis.map((k, i) => ended(k) ? editor(k, i) : null)}</div>
+          </details>
+        )}
       </section>
       {error && <p className="error">{error}</p>}
       <div className="row">

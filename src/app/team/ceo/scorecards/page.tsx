@@ -162,7 +162,7 @@ export default async function TeamScorecards({ searchParams }: { searchParams: P
               <div className="tsc-month">
                 {!card?.kpis.length ? <p className="note">No position matches yet. Open to pick one.</p>
                   : counted.length ? <>
-                    <p className="tsc-score"><b>{hit}</b> of {counted.length} KPIs on target in {monthShort}</p>
+                    <p className="tsc-score"><b>{hit}</b> on target in {monthShort}, {counted.length} of {rows.filter((r) => r.status !== "none").length} KPIs scored</p>
                     <div className="prc-meter" role="img" aria-label={`${hit} of ${counted.length} on target`}><i style={{ "--w": hit / counted.length } as React.CSSProperties} /></div>
                   </> : <p className="tsc-score">No KPIs to score yet in {monthShort}</p>}
               </div>
