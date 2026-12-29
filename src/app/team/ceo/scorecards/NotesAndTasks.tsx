@@ -60,7 +60,7 @@ export function NotesBox({ userId, name, month, monthLabel, notes, as, shared }:
     setText("");
   });
   return (
-    <section className="panel scv-box">
+    <section className={`panel scv-box ${as !== "viewer" && !notes.length ? "scv-blank" : ""}`}>
       <h2>Notes for {monthLabel}</h2>
       {as !== "viewer" && (
         <div className="scv-compose">
